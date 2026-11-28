@@ -49,8 +49,8 @@ function buildReportModelOptions(curModel) {
       value: m.id,
       label: m.label,
       hint: m.id,
-      group: "已挂载自定义模型（OFM）",
-      tag: "OFM",
+      group: "外部自定义模型",
+      tag: "自定义",
       tagKind: "is-custom"
     }))
   ];

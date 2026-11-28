@@ -51,8 +51,9 @@
 - **双栏实时日志监控 & 异常干预**：每轮运行独立保存日志与自适应卡死判定阈值，出错/卡死时支持自动截屏并唤起 Antigravity Agent 协助诊断或处理，完工后可自动总结汇报。
 - **可自定义 Agent 称呼 & 分场景独立模型开关**：
   - 默认称呼留空显示 **`Agent`**，可在设置页自由修改按钮上的称呼；
-  - 全部 7 个 Agent 协作场景（每日日报总结、查活动/网页源、脚本更新、脚本排障、异常干预、完工总结、上游评估）均支持**单独指定具体模型**（同步本机 Antigravity 官方原生与自定义挂载模型列表），互不干扰。
+  - 全部 7 个 Agent 协作场景（每日日报总结、查活动/网页源、脚本更新、脚本排障、异常干预、完工总结、上游评估）均支持**单独指定具体模型**（同步本机 Antigravity 官方原生模型，以及通过苍蓝星轨 [Azure Orbit](https://github.com/A16Nights/antigravity-azure-orbit) 或其他方式挂载的外部自定义模型），互不干扰。
 - **📰 每日活动日报 & 可选 QQ 推送**：纯本地 0 Token 生成每日即将结束/新开活动摘要，可选交由 Agent 润色；支持只读探测本机已运行的 SnowLuma OneBot v11 HTTP 接口推送 QQ 提醒（绝不自动部署或明文保存鉴权凭据）。
+- **✨ 首次使用交互式新手引导（`? 指南`）**：首次打开自动弹出 4 步核心功能与测试版避坑引导，支持点击 `🎯 定位` 自动切页并脉冲高亮真实控件（附带浮动返回条）；已读状态持久化至 `~/.gemini/sweetquest/onboarding.json`，日后随时可点顶栏 **`? 指南`** 重看。
 
 ---
 
@@ -95,6 +96,12 @@ git clone https://github.com/A16Nights/antigravity-astral-quest.git "$env:USERPR
 - 修改第三方脚本配置文件时，始终限制在对应脚本目录内部，并在写入前自动生成 `.sweetquest.bak` 备份，随时可一键还原。
 
 ---
+
+## 🙏 致谢
+
+- **[MultiGameAssistant (`haaahhhis/MultiGameAssistant`)](https://github.com/haaahhhis/MultiGameAssistant)**（DSH 多游戏助手）：本项目的活动日历甘特时间轴、单游戏版本横幅与运行监控面板的 UI 布局与交互体验，深度参考并致敬了 MultiGameAssistant 的优秀设计，特此向原作者表示诚挚感谢！
+- **[ok-script](https://ok-script.com/)**：巡航工坊的分类动作积木与特征模板化编排思路深受 `ok-script` 生态启发。
+- **SRA 公共活动数据站 & 开源二游自动化社区**：感谢 StarRailAssistant 活动接口与各大开源脚本维护者（MAA / MaaFramework / MXU / BetterGI / OneDragon / ok-script 等）的持续贡献。
 
 ## 🤝 相关生态
 

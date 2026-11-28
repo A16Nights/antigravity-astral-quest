@@ -1,0 +1,216 @@
+/* ==================== 星辉委托板 · 交互式新手引导（? 指南 + 真实控件聚光定位） ==================== */
+.brand-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 185, 91, 0.36);
+  background: rgba(245, 185, 91, 0.12);
+  color: #ffe3a8;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+.brand-guide-btn:hover {
+  border-color: rgba(76, 201, 240, 0.55);
+  background: rgba(76, 201, 240, 0.16);
+  color: #e6f7ff;
+  transform: translateY(-1px);
+}
+
+.aq-guide-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(6, 9, 15, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.aq-guide-card {
+  width: min(680px, 95vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #171c28 0%, #121620 100%);
+  border: 1px solid rgba(76, 201, 240, 0.28);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  color: var(--text);
+}
+.aq-guide-head {
+  padding: 18px 22px 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.aq-guide-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.aq-guide-emblem {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #ffd584, #4cc9f0);
+  color: #161925;
+  font-size: 18px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.aq-guide-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #f8fbff;
+}
+.aq-guide-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.aq-guide-steps-nav {
+  display: flex;
+  gap: 6px;
+  padding: 10px 22px;
+  background: rgba(10, 13, 20, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  overflow-x: auto;
+}
+.aq-guide-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.aq-guide-nav-btn:hover { color: var(--text); }
+.aq-guide-nav-btn.active {
+  background: rgba(76, 201, 240, 0.16);
+  border-color: rgba(76, 201, 240, 0.45);
+  color: #e6f7ff;
+}
+.aq-guide-body {
+  padding: 18px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.aq-guide-step-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #f4f8ff;
+}
+.aq-guide-step-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b7c2d6;
+}
+.aq-guide-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.aq-guide-item {
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.aq-guide-item-head {
+  font-size: 13px;
+  font-weight: 700;
+  color: #edf3fc;
+}
+.aq-guide-item-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.aq-guide-spot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: rgba(76, 201, 240, 0.09);
+  border: 1px solid rgba(76, 201, 240, 0.28);
+}
+.aq-guide-tip {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(245, 185, 91, 0.09);
+  border: 1px solid rgba(245, 185, 91, 0.26);
+  color: #fde6b4;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.aq-guide-foot {
+  padding: 13px 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(10, 13, 20, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* 真实控件脉冲聚光框 + 底部浮动返回条 */
+.aq-spot-pulse {
+  position: relative;
+  z-index: 9400 !important;
+  outline: 2px solid #4cc9f0 !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(76, 201, 240, 0.24), 0 0 24px rgba(76, 201, 240, 0.45) !important;
+  animation: aqSpotPulse 1.4s ease-in-out infinite;
+}
+@keyframes aqSpotPulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(76, 201, 240, 0.25), 0 0 18px rgba(76, 201, 240, 0.4); }
+  50% { box-shadow: 0 0 0 9px rgba(245, 185, 91, 0.32), 0 0 28px rgba(76, 201, 240, 0.65); }
+}
+.aq-spot-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 9600;
+  max-width: min(680px, 92vw);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(16, 21, 32, 0.96);
+  border: 1px solid rgba(76, 201, 240, 0.48);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  font-size: 12.5px;
+  color: #e9f6ff;
+}

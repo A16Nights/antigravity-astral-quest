@@ -39,6 +39,7 @@
   - **Editable Preset Library**: Clean, path-free starter presets that you can customize, duplicate, create from scratch, or save directly from any game's workflow.
 - **📦 Script Library & 5-Engine Config Viewer**: Inspect and edit configs for `ok-script`, `MaaFramework/MFAAvalonia`, `MXU`, `BetterGI`, `OneDragon`, and `MAA` with automatic `.sweetquest.bak` backups and one-click restore, plus GitHub Release checks and multi-stage parallel/scheduled plans.
 - **📡 Run Monitor, Daily Digest & Per-Scene Agent Models**: Live per-run log streaming, adaptive stall detection, automatic screenshot + Antigravity Agent intervention, customizable Agent display name (defaults to `Agent`), and **independent model selectors for every Agent action button** (daily digest, event updates, script updates, troubleshooting, incident intervention, run summaries, and upstream review).
+- **✨ First-Run Interactive Onboarding (`? 指南`)**: A 4-step walkthrough opens automatically on first launch with live UI spotlight buttons that switch tabs and pulse-highlight real controls, persisted to `~/.gemini/sweetquest/onboarding.json` and reopenable anytime from the top bar.
 
 ---
 
@@ -55,6 +56,12 @@ Reload Antigravity (`Ctrl+R`), enable **AstralQuest (星辉委托板)** in **Plu
 ## 📂 Local Data & Privacy
 
 All user data (script directories, calendars, custom workflows, cropped templates, run logs) is stored locally under `~/.gemini/sweetquest/` and kept completely separate from the plugin repository.
+
+## 🙏 Acknowledgements
+
+- **[MultiGameAssistant (`haaahhhis/MultiGameAssistant`)](https://github.com/haaahhhis/MultiGameAssistant)** (DSH Multi-Game Assistant): The event calendar Gantt timeline, per-game version banner layout, and run-monitor UI design in AstralQuest are heavily inspired by MultiGameAssistant. Sincere thanks to the author for the outstanding UI and interaction design!
+- **[ok-script](https://ok-script.com/)**: The categorized action-block and visual template workflow design in Workflow Studio draws inspiration from the `ok-script` ecosystem.
+- **Open-Source Automation Community**: Thanks to the public event data endpoints and the maintainers of MAA, MaaFramework, MXU, BetterGI, OneDragon, and `ok-script`.
 
 ## 📄 License
 

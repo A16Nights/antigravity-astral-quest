@@ -9,18 +9,20 @@
 <link rel="stylesheet" href="/runs-view.css{{TOKEN_QS}}" />
 <link rel="stylesheet" href="/v14-views.css{{TOKEN_QS}}" />
 <link rel="stylesheet" href="/workflow-studio.css{{TOKEN_QS}}" />
+<link rel="stylesheet" href="/onboarding.css{{TOKEN_QS}}" />
 </head>
 <body>
 <div class="shell" id="appShell">
   <header class="topbar">
     <div class="brand">
       <div class="brand-icon">★</div>
-      <div>
+      <div class="brand-meta">
         <div class="brand-title-row">
-          <h1>星辉委托板 · AstralQuest</h1>
+          <h1>星辉委托板</h1>
           <button type="button" class="brand-ver-btn" id="btnPluginVersion" title="查看星辉委托板版本信息与更新">v0.1.0</button>
+          <button type="button" class="brand-guide-btn" id="btnOpenGuide" title="打开星辉委托板新手引导（随时可重看）">? 指南</button>
         </div>
-        <div class="sub" id="dataDirHint">独立数据目录加载中...</div>
+        <div class="sub" id="dataDirHint">AstralQuest · 加载中...</div>
       </div>
     </div>
     <nav class="tabs">
@@ -258,5 +260,6 @@
 <script src="/script-config-view.js{{TOKEN_QS}}"></script>
 <script src="/workflow-studio.js{{TOKEN_QS}}"></script>
 <script src="/scripts-view.js{{TOKEN_QS}}"></script>
+<script src="/onboarding.js{{TOKEN_QS}}"></script>
 </body>
 </html>

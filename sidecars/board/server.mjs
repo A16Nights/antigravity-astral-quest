@@ -315,6 +315,11 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-store" });
       return res.end(css);
     }
+    if (req.method === "GET" && pathname === "/onboarding.css") {
+      const css = fs.readFileSync(path.join(__dirname, "onboarding.css"), "utf8");
+      res.writeHead(200, { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(css);
+    }
     if (req.method === "GET" && pathname === "/cal-views.js") {
       const js = fs.readFileSync(path.join(__dirname, "cal-views.js"), "utf8");
       res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
@@ -342,6 +347,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && pathname === "/workflow-studio.js") {
       const js = fs.readFileSync(path.join(__dirname, "workflow-studio.js"), "utf8");
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(js);
+    }
+    if (req.method === "GET" && pathname === "/onboarding.js") {
+      const js = fs.readFileSync(path.join(__dirname, "onboarding.js"), "utf8");
       res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
       return res.end(js);
     }
@@ -418,6 +428,26 @@ const server = http.createServer(async (req, res) => {
         agyModels,
         runner: questRunner.getSnapshot()
       });
+    }
+
+    // 首次使用交互式新手引导状态持久化（~/.gemini/sweetquest/onboarding.json）
+    if (req.method === "GET" && pathname === "/api/onboarding") {
+      const fp = path.join(DATA_DIR, "onboarding.json");
+      let seenVersion = "";
+      try {
+        if (fs.existsSync(fp)) {
+          const j = JSON.parse(fs.readFileSync(fp, "utf8"));
+          seenVersion = String(j?.seenVersion || "");
+        }
+      } catch {}
+      return sendJson(res, 200, { ok: true, seenVersion });
+    }
+    if (req.method === "POST" && pathname === "/api/onboarding") {
+      const body = await readBody(req);
+      const seenVersion = String(body.seenVersion || "1").trim();
+      const fp = path.join(DATA_DIR, "onboarding.json");
+      fs.writeFileSync(fp, JSON.stringify({ seenVersion, updatedAt: Date.now() }, null, 2), "utf8");
+      return sendJson(res, 200, { ok: true, seenVersion });
     }
 
     // 插件版本信息与线上 Release 检查
