@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>星辉委托板 · AstralQuest</title>
+<link rel="stylesheet" href="/app.css{{TOKEN_QS}}" />
+<link rel="stylesheet" href="/game-view.css{{TOKEN_QS}}" />
+<link rel="stylesheet" href="/runs-view.css{{TOKEN_QS}}" />
+<link rel="stylesheet" href="/v14-views.css{{TOKEN_QS}}" />
+<link rel="stylesheet" href="/workflow-studio.css{{TOKEN_QS}}" />
+</head>
+<body>
+<div class="shell" id="appShell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">★</div>
+      <div>
+        <div class="brand-title-row">
+          <h1>星辉委托板 · AstralQuest</h1>
+          <button type="button" class="brand-ver-btn" id="btnPluginVersion" title="查看星辉委托板版本信息与更新">v0.1.0</button>
+        </div>
+        <div class="sub" id="dataDirHint">独立数据目录加载中...</div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab" data-tab="board">📋 脚本与编排 <span class="pill" id="cntGames">0</span></button>
+      <button class="tab" data-tab="runs">📡 运行监控 <span class="pill" id="cntRuns">0</span></button>
+      <button class="tab active" data-tab="calendar">📅 活动日历 <span class="pill pill-sky" id="cntCal">0</span></button>
+      <button class="tab" data-tab="report">📰 每日日报 <span class="pill" id="cntReport">未开启</span></button>
+      <button class="tab" data-tab="upstream">🔭 上游追踪 <span class="pill pill-pink" id="cntUp">0</span></button>
+      <button class="tab" data-tab="notify">🔔 QQ 与设置</button>
+    </nav>
+    <div class="top-actions" id="boardTopActions">
+      <button class="btn-sm" id="btnReloadPage" data-fb-key="page-reload" title="重新加载星辉委托板页面与最新数据">↻ 刷新页面</button>
+      <button class="btn-primary btn-sm" id="btnStartAll">▶ 巡航全部委托</button>
+      <button class="btn-danger btn-sm" id="btnStop" style="display:none">⏹ 停止巡航</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- 1. 活动日历（参考原版甘特时间轴 + 游戏版本横幅卡 + 左侧游戏筛选） -->
+    <section class="panel active panel-cal" id="panel-calendar">
+      <div class="cal-layout">
+        <aside class="cal-sidebar" id="calSidebar">
+          <div class="cal-side-head" title="游戏 · 助手">
+            <div class="cal-side-logo">🎮</div>
+            <div class="cal-side-meta">
+              <div class="cal-side-title">游戏 <span>· 助手</span></div>
+              <div class="cal-side-sub">各个游戏的活动和日程</div>
+            </div>
+          </div>
+          <div class="cal-nav-list" id="calGameNav"></div>
+          <button class="cal-add-game-btn" id="btnCalMoreGames" title="更多游戏"><span class="cal-add-plus">＋</span><span class="cal-add-txt"> 更多游戏</span></button>
+          <div class="sq-resizer is-right" data-resize="calRail" role="separator" aria-orientation="vertical" aria-label="调整左侧游戏栏宽度" title="拖动调整宽度；双击收起或展开"></div>
+        </aside>
+
+        <div class="cal-main">
+          <div class="cal-main-header">
+            <div class="cal-main-title-wrap" id="calMainTitleWrap">
+              <h2 class="cal-main-title" id="calMainTitle">全部活动</h2>
+            </div>
+            <div class="cal-main-actions" id="calMainActions">
+              <button class="cal-refresh-btn" id="btnRefreshCal">↻ 刷新全部</button>
+            </div>
+          </div>
+
+          <!-- 全部活动视图：顶部游戏版本横幅卡网格 + 甘特时间轴 -->
+          <div class="ver-grid" id="calVersionGrid"></div>
+
+          <div class="tl-card" id="calOverviewCard">
+            <div class="tl-toolbar">
+              <div class="tl-stats" id="calStatsBar"></div>
+              <div class="tl-controls">
+                <button type="button" class="tl-toggle-btn" id="btnCalPendingFirst" aria-pressed="false" title="独立开关：开启后将未标记已完成的活动优先排在上方，不影响「按时间 / 按游戏」排序">
+                  <span class="tl-toggle-dot"></span><span>未完成优先</span>
+                </button>
+                <div class="seg-switch" id="calGroupSwitch">
+                  <button class="seg-btn active" data-mode="time">按时间</button>
+                  <button class="seg-btn" data-mode="game">按游戏</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tl-board" id="calTimelineBoard"></div>
+          </div>
+
+          <!-- 单游戏详情视图（1:1 还原 GameView.tsx：大版本横幅 + 卡池 + 活动卡片网格 + 公告 + 右侧三联状态栏） -->
+          <div id="calSingleView" style="display:none"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.5 每日活动日报（1:1 还原原版 ReportPage + SnowLuma QQ 直连定时发送） -->
+    <section class="panel panel-report" id="panel-report"></section>
+
+    <!-- 2. 脚本与编排（1:1 还原原版清晰双栏脚本库 + 多方案阶段并行与定时自动巡航） -->
+    <section class="panel panel-studio" id="panel-board"></section>
+
+    <!-- 2.5 运行监控（1:1 还原原版 RunsPage 双栏监控 + 异常与 Agent 干预） -->
+    <section class="panel panel-runs" id="panel-runs"></section>
+
+    <!-- 3. 上游追踪 -->
+    <section class="panel" id="panel-upstream">
+      <div class="box-card row-between">
+        <div>
+          <strong>🔭 上游参考仓库动态追踪</strong>
+          <div class="muted-sm">监控上游项目发布了哪些新特性，再按需决定是否吸收跟进</div>
+        </div>
+        <button class="btn-primary btn-sm" id="btnCheckUpstream">↻ 检查上游新版本</button>
+      </div>
+      <div id="upstreamList" class="stack-col"></div>
+    </section>
+
+    <!-- 4. SnowLuma QQ 播报与设置 -->
+    <section class="panel" id="panel-notify">
+      <div class="box-card">
+        <div class="row-between">
+          <div>
+            <strong>🔔 SnowLuma 直连 QQ 完工播报</strong>
+            <div class="muted-sm">仅探测连接本机已运行的 SnowLuma OneBot HTTP，不部署、不保存明文 Token</div>
+          </div>
+          <button class="btn-sky btn-sm" id="btnProbeSnow">🔍 检测 SnowLuma 连通性</button>
+        </div>
+        <div id="snowStatus" class="sky-hint">点击右上角检测当前连通状态</div>
+        <label class="check-row"><input type="checkbox" id="chkNotifyEnabled" /> 启用 SnowLuma QQ 播报</label>
+        <div class="form-grid">
+          <label class="field">接收播报的 QQ 号（ownerQQ）<input type="text" id="inOwnerQQ" placeholder="例如 123456789" /></label>
+          <label class="field">OneBot HTTP 地址<input type="text" id="inHttpUrl" placeholder="http://127.0.0.1:3000" /></label>
+          <label class="field">SnowLuma 目录（可选，留空自动探测）<input type="text" id="inSnowDir" placeholder="留空自动读取本机配置" /></label>
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary btn-sm" id="btnSaveNotify">💾 保存播报设置</button>
+          <button class="btn-sm" id="btnTestNotify">✉ 发送测试消息到 QQ</button>
+        </div>
+        <div class="muted-sm" id="notifyLastStatus"></div>
+      </div>
+
+      <div class="box-card">
+        <div class="row-between">
+          <div>
+            <strong data-agent-tpl="✨ {agent} 会话称呼、项目与模型设置（Antigravity 原生同步）">✨ Agent 会话称呼、项目与模型设置（Antigravity 原生同步）</strong>
+            <div class="muted-sm" data-agent-tpl="以后点「让{agent}上网查活动 / 更新 / 排障 / 异常自动干预」弹出的新会话，都会自动归入下面选定的项目与具体模型">以后点「让Agent上网查活动 / 更新 / 排障 / 异常自动干预」弹出的新会话，都会自动归入下面选定的项目与具体模型</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label class="field">
+            <span>Agent 称呼（留空默认显示「Agent」）</span>
+            <input type="text" id="inAgentName" maxlength="24" placeholder="留空默认显示 Agent，可自定义你对 Agent 的称呼" />
+          </label>
+          <div class="field">
+            <span>归属项目（Antigravity 左侧栏）</span>
+            <div id="sqSelProjectWrap"></div>
+          </div>
+          <div class="field">
+            <span>新会话具体模型（同步本机 Antigravity 列表）</span>
+            <div id="sqSelModelWrap"></div>
+          </div>
+        </div>
+        <div class="muted-sm" id="agentNamePreview" style="margin-bottom:8px;"></div>
+        <div class="btn-row">
+          <button class="btn-primary btn-sm" id="btnSaveAgyCfg">💾 保存会话设置</button>
+          <span class="muted-sm" id="agyCfgHint"></span>
+        </div>
+        <div id="agySceneModelsWrap"></div>
+        <div id="agyPinnedWrap" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+
+      <div class="box-card">
+        <strong>🕒 最近巡航历史</strong>
+        <div id="runsHistory" class="stack-sm muted-sm">暂无记录</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 编辑 / 添加游戏委托弹窗 -->
+<dialog id="gameModal">
+  <h3 class="dlg-title" id="modalTitle">编辑游戏委托</h3>
+  <div class="form-grid">
+    <label class="field">唯一 ID（英文/短横线）<input type="text" id="fId" /></label>
+    <label class="field">显示名称<input type="text" id="fName" /></label>
+    <label class="field">脚本目录路径<input type="text" id="fDir" /></label>
+    <label class="field">启动程序 (.exe)<input type="text" id="fExe" /></label>
+    <label class="field">GitHub 仓库 (owner/repo)<input type="text" id="fGithub" placeholder="如 Shinarin/MaaNikke" /></label>
+    <div class="field"><span>卡死判定超时（分钟）</span><div id="fStallWrap"></div><input type="hidden" id="fStall" value="15" /></div>
+  </div>
+  <label class="field mt10">启动参数（空格分隔，可选）<input type="text" id="fArgs" /></label>
+  <label class="field mt10">前置提醒 / 特殊备注<input type="text" id="fNote" placeholder="如：启动前需先点掉开屏公告" /></label>
+  <div class="btn-row mt10">
+    <label class="check-row"><input type="checkbox" id="fAdmin" checked /> 以管理员权限运行</label>
+    <label class="check-row"><input type="checkbox" id="fKeepOpen" /> 跑完后保留游戏不关闭</label>
+    <label class="check-row"><input type="checkbox" id="fRunLast" /> 固定排在队尾</label>
+  </div>
+  <div class="dlg-footer">
+    <button id="btnCancelModal">取消</button>
+    <button class="btn-primary" id="btnSaveGame">保存委托</button>
+  </div>
+</dialog>
+
+<!-- 双栏活动详情 / 活动编辑器 / 公告弹窗 -->
+<dialog id="actDetailModal" class="dlg-act-full">
+  <div id="actDetailBody"></div>
+</dialog>
+
+<!-- 更多游戏弹窗（对齐原版：18 款 SRA 公共 API 勾选即显 + 底部按名字一键添加） -->
+<dialog id="moreGamesModal" class="dlg-more-games">
+  <div class="mg-header">
+    <div>
+      <h3 class="mg-title">更多游戏</h3>
+      <div class="mg-sub">勾上就显示在游戏页上，马上生效；列表里没有的，按名字添加</div>
+    </div>
+    <button class="mg-close-btn" id="btnCancelMoreGames" title="关闭">✕</button>
+  </div>
+  <div class="mg-body">
+    <div class="mg-desc">
+      这些游戏的活动来自 <a href="https://starrailassistant.top/" target="_blank" rel="noopener">SRA 公共 API</a>（社区按官方公告整理，免费，不用模型）。勾上就显示在游戏页上，每天自动读一次；取消勾选只是不再显示。
+    </div>
+    <div class="mg-sra-grid" id="sraCatalogGrid"></div>
+    <div class="mg-divider"></div>
+    <div class="mg-add-row">
+      <span class="mg-add-label">列表里没有?</span>
+      <input type="text" id="mgName" class="mg-name-input" placeholder="输入游戏名，例如：重返未来：1999" />
+      <button class="mg-add-btn" id="btnSaveMoreGame">＋ 添加</button>
+    </div>
+    <div class="mg-add-hint" data-agent-tpl="先加一个空的游戏页，再在它的页面上让{agent}去找活动来源。">先加一个空的游戏页，再在它的页面上让Agent去找活动来源。</div>
+  </div>
+</dialog>
+
+<!-- 原地监控策略设置弹窗（点监控策略不跳离当前页，按钮不移位不消失） -->
+<dialog id="monitorPolicyModal" class="dlg-more-games" style="max-width:620px;">
+  <div class="mg-header">
+    <div>
+      <h3 class="mg-title">监控与自动干预策略</h3>
+      <div class="mg-sub" data-agent-tpl="异常检测、出错截屏与自动唤醒{agent}（Antigravity）干预策略">异常检测、出错截屏与自动唤醒Agent（Antigravity）干预策略</div>
+    </div>
+    <button class="mg-close-btn" onclick="document.getElementById('monitorPolicyModal').close()" title="关闭">✕</button>
+  </div>
+  <div class="mg-body" id="monitorPolicyModalBody"></div>
+</dialog>
+
+<dialog class="dlg-more-games" id="pluginVersionModal" style="max-width:440px;">
+  <div class="mg-header">
+    <div>
+      <h3 class="mg-title">星辉委托板 · AstralQuest</h3>
+      <div class="mg-sub" id="pluginVersionSub">当前版本 v0.1.0</div>
+    </div>
+    <button class="mg-close-btn" onclick="document.getElementById('pluginVersionModal').close()" title="关闭">✕</button>
+  </div>
+  <div class="mg-body" id="pluginVersionBody" style="display:flex;flex-direction:column;gap:12px;"></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+<script src="/app.js{{TOKEN_QS}}"></script>
+<script src="/cal-views.js{{TOKEN_QS}}"></script>
+<script src="/runs-view.js{{TOKEN_QS}}"></script>
+<script src="/report-view.js{{TOKEN_QS}}"></script>
+<script src="/script-config-view.js{{TOKEN_QS}}"></script>
+<script src="/workflow-studio.js{{TOKEN_QS}}"></script>
+<script src="/scripts-view.js{{TOKEN_QS}}"></script>
+</body>
+</html>

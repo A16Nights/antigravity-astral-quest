@@ -1,0 +1,28 @@
+{
+  "name": "antigravity-astral-quest",
+  "version": "0.1.0",
+  "description": "AstralQuest (星辉委托板 · Beta) — Native Antigravity multi-game daily automation scheduler, workflow studio, script engine config viewer, and gacha event calendar.",
+  "type": "module",
+  "license": "MIT",
+  "author": "A16Nights",
+  "homepage": "https://github.com/A16Nights/antigravity-astral-quest#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/A16Nights/antigravity-astral-quest.git"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node mcp-server.mjs"
+  },
+  "keywords": [
+    "antigravity",
+    "antigravity-plugin",
+    "astral-quest",
+    "gacha",
+    "automation",
+    "calendar",
+    "mcp"
+  ]
+}

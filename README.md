@@ -1,0 +1,105 @@
+<div align="center">
+
+<p>🌐 &nbsp; <strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
+
+<h1>★ 星辉委托板 · AstralQuest</h1>
+
+<p>
+  <a href="https://github.com/A16Nights/antigravity-astral-quest/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-astral-quest?include_prereleases&style=flat-square&label=Beta%20Release&color=4cc9f0&labelColor=1e293b" alt="Release"></a>
+  <img src="https://img.shields.io/badge/Stage-Beta%20v0.1.0-f5b95b?style=flat-square&labelColor=1e293b" alt="Beta">
+  <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-818cf8?style=flat-square&labelColor=1e293b" alt="Antigravity">
+  <img src="https://img.shields.io/badge/Platform-Windows-0ea5e9?style=flat-square&labelColor=1e293b" alt="Windows">
+  <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
+  <img src="https://img.shields.io/badge/Dependencies-Zero-06b6d4?style=flat-square&labelColor=1e293b" alt="Zero Deps">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366f1?style=flat-square&labelColor=1e293b" alt="License"></a>
+</p>
+
+<p>
+  <strong>纯原生 Antigravity 多游戏日常调度、巡航流程工坊与二游活动日历管家</strong>
+</p>
+
+</div>
+
+> [!WARNING]
+> **🧪 测试版说明（v0.1.0 Beta）—— 使用前请务必阅读**
+>
+> 1. **功能仍在持续完善中**：本项目当前为早期公测版本，界面细节、脚本适配规则与自动化稳定性仍在不断打磨。
+> 2. **通用脚本与流程无法保证“开箱即用”**：不同电脑的分辨率、DPI 缩放、模拟器安装目录、ADB 端口、权限设置及游戏客户端环境各不相同，巡航工坊里的通用积木与模板预设通常需要你结合自己的机器环境自行微调参数，而不能直接一键照搬就跑通。
+> 3. **脚本管理需自行了解对应脚本的运作机制**：本插件本身**不包含也不打包任何游戏脚本本体**，它只是一个本地调度与可视化管理面板。不同二游与不同第三方脚本（如 `ok-script`、`MaaFramework / MFAAvalonia`、`MXU`、`BetterGI`、`OneDragon`、`MAA` 等）的启动方式、窗口/后台模式、日志格式、卡死特征天差地别，导入脚本后需要你自行研究对应脚本的命令行参数、完成/报错日志关键字及运行顺序。
+
+---
+
+## ✨ 核心功能
+
+### 1. 📅 二游活动日历 & 版本甘特时间轴
+- **全游版本横幅 + 精密甘特图**：顶部展示各游戏当前版本横幅与剩余进度，下方以逐日/每周标尺直观呈现限时活动、商店延后截止时间、圆环待办进度与行内手风琴待办清单。
+- **独立「未完成优先」开关**：不影响「按时间 / 按游戏」排序，一键将还没做完的活动置顶。
+- **多源自动刷新 + 自定义网页源**：接入公开活动接口与官方公告/卡池自动同步，也支持自由添加任意游戏页、自建活动、自定义背景横幅与网页来源清单（并可一键交给 Agent 按已有网页源批量更新）。
+
+### 2. 🧩 巡航工坊（Workflow Studio）
+- **🗺️ 巡航总览**：按当前流水线方案的真实执行阶段，一眼纵览全局配置、每款游戏的启动前残留进程清理守卫、当前实际运行步骤与完成/报错判定规则。
+- **✏️ 单游戏流程编排**：内置 6 大分类共 **19 种动作积木**（模拟器/ADB、窗口与进程、桌面键鼠、视觉特征找图、等待控制、核心脚本与播报），每步附带实时 **底层实现命令透视条**，支持原地单步 **`▶ 试跑`**、JSON 导入导出，并与核心运行器打通（默认关闭自定义流，随时可开关回退）。
+- **🖼️ 零依赖截图特征模板**：基于 Windows 原生 .NET `Bitmap.LockBits` 实现全屏截取、HTML5 Canvas 拖拽框选裁剪与两阶段模板匹配，无需安装 Python / OpenCV，可直接「🎯 实测找图」。
+- **🧩 可编辑模板预设库**：内置零个人路径的纯通用起步预设，并支持新建空白预设、编辑任意预设的步骤与参数、将当前游戏流程一键存为新预设复用。
+
+### 3. 📦 脚本库、5 大引擎设置透视与多阶段编排
+- **本地脚本导入与 GitHub 更新检测**：一键导入本机已有脚本目录，自动探测可执行文件、版本号与 GitHub Releases 更新；附带独立「🔭 上游追踪」页。
+- **5 大主流脚本引擎配置可视化**：自动解析 `ok-script`、`MaaFramework / MFAAvalonia`、`MXU`、`BetterGI`、`OneDragon` 与经典 `MAA` 的任务清单与参数，支持查看「🔍 如何实现」；写回原配置前自动留存同目录 `.sweetquest.bak` 备份并提供 **一键还原备份**。
+- **多方案阶段并行编排 & 定时巡航**：支持配置多套流水线方案、同阶段并发执行（如后台模拟器 + 前台 PC 混排）、前台键鼠冲突提示以及按星期/时间点的定时巡航。
+
+### 4. 📡 运行监控、每日日报与灵活的 Agent 联动
+- **双栏实时日志监控 & 异常干预**：每轮运行独立保存日志与自适应卡死判定阈值，出错/卡死时支持自动截屏并唤起 Antigravity Agent 协助诊断或处理，完工后可自动总结汇报。
+- **可自定义 Agent 称呼 & 分场景独立模型开关**：
+  - 默认称呼留空显示 **`Agent`**，可在设置页自由修改按钮上的称呼；
+  - 全部 7 个 Agent 协作场景（每日日报总结、查活动/网页源、脚本更新、脚本排障、异常干预、完工总结、上游评估）均支持**单独指定具体模型**（同步本机 Antigravity 官方原生与自定义挂载模型列表），互不干扰。
+- **📰 每日活动日报 & 可选 QQ 推送**：纯本地 0 Token 生成每日即将结束/新开活动摘要，可选交由 Agent 润色；支持只读探测本机已运行的 SnowLuma OneBot v11 HTTP 接口推送 QQ 提醒（绝不自动部署或明文保存鉴权凭据）。
+
+---
+
+## 🚀 快速安装
+
+> **前置要求**：Windows + **Node.js >= 22.0.0**（零第三方 npm 依赖，纯 Node.js 原生 ESM 实现）。
+
+### 方式一 · 一句话让 Antigravity 帮你安装（推荐）
+
+直接把下面这句话发给 Antigravity：
+
+> 帮我把 `https://github.com/A16Nights/antigravity-astral-quest.git` 克隆到本机 Antigravity 全局插件目录，目录名设为 `sweetquest`，核对目录无误后告诉我，我再按 `Ctrl+R` 重载生效。
+
+### 方式二 · 命令行手动克隆
+
+```powershell
+git clone https://github.com/A16Nights/antigravity-astral-quest.git "$env:USERPROFILE\.gemini\config\plugins\sweetquest"
+```
+
+完成后按 `Ctrl+R` 重载 Antigravity，在 **Plugins** 页面启用 **星辉委托板**，即可从左侧全页入口或右侧辅栏打开。
+
+---
+
+## 🧰 MCP 工具一览（服务名 `sq`）
+
+| 工具名 | 作用 |
+| --- | --- |
+| `sq_open_board` | 打开星辉委托板全页 / 右侧辅栏可视化面板 |
+| `sq_list_games` | 查看已管理的本地脚本清单、版本、队列与最近运行状态 |
+| `sq_check_updates` | 批量检测已导入脚本的 GitHub Releases 更新与上游追踪版本 |
+| `sq_run_pipeline` | 启动单个脚本、完整日常流水线、查询状态或停止运行 |
+| `sq_calendar` | 查询限时活动日历与倒计时，或触发刷新 |
+| `sq_notify_qq` | 通过本机已运行的 OneBot v11 HTTP 接口发送进度/完工播报 |
+
+---
+
+## 📂 本地数据存储与隐私说明
+
+- 所有个人配置、游戏目录列表、活动日历、自定义巡航流程、特征截图模板与运行日志均**严格保存在本机独立目录 `~/.gemini/sweetquest/`** 中，不会随插件代码上传或混入仓库。
+- 修改第三方脚本配置文件时，始终限制在对应脚本目录内部，并在写入前自动生成 `.sweetquest.bak` 备份，随时可一键还原。
+
+---
+
+## 🤝 相关生态
+
+本项目由 **[A16Nights](https://github.com/A16Nights)** 独立设计与维护（同作者另维护面向 Antigravity 通用增强的苍蓝系列插件，欢迎在主页探索）。
+
+## 📄 License
+
+[MIT](./LICENSE)

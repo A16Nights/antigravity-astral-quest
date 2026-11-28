@@ -1,0 +1,496 @@
+/* ==================== 星辉巡航脚本工坊（参考 ok-nte 3 视图暗夜模块化设计） ==================== */
+.wf-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px 36px;
+}
+.wf-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(20, 24, 34, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.wf-subtabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: #0d0f14;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 2px;
+}
+.wf-subtab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wf-subtab:hover { color: var(--text); }
+.wf-subtab.active {
+  background: rgba(76, 201, 240, 0.16);
+  color: #e6f6ff;
+  box-shadow: inset 0 0 0 1px rgba(76, 201, 240, 0.35);
+}
+
+/* 左侧积木库 + 右侧可视化步骤流 */
+.wf-editor-grid {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 520px;
+  align-items: start;
+}
+@media (max-width: 880px) {
+  .wf-editor-grid { grid-template-columns: 1fr; }
+}
+.wf-palette {
+  background: rgba(17, 20, 29, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100vh - 190px);
+  min-height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(125, 211, 252, 0.42) rgba(255, 255, 255, 0.04);
+}
+.wf-palette::-webkit-scrollbar {
+  width: 7px;
+}
+.wf-palette::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 999px;
+}
+.wf-palette::-webkit-scrollbar-thumb {
+  background: rgba(125, 211, 252, 0.36);
+  border-radius: 999px;
+}
+.wf-palette::-webkit-scrollbar-thumb:hover {
+  background: rgba(125, 211, 252, 0.62);
+}
+.wf-palette > * {
+  flex-shrink: 0;
+}
+.wf-palette-title { font-size: 13.5px; font-weight: 700; color: #eef3fb; }
+.wf-palette-sub { font-size: 11.5px; color: var(--muted); margin-top: -4px; }
+.wf-search {
+  width: 100%;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d1017;
+  color: var(--text);
+  padding: 0 10px;
+  font-size: 12px;
+  outline: none;
+}
+.wf-search:focus { border-color: rgba(76, 201, 240, 0.55); }
+.wf-studio select {
+  color-scheme: dark;
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: #111622;
+  background-image: linear-gradient(45deg, transparent 50%, #7dd3fc 50%), linear-gradient(135deg, #7dd3fc 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 28px !important;
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  border-radius: 8px;
+  color: #eef3fb;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+.wf-studio select:hover {
+  border-color: rgba(125, 211, 252, 0.52);
+  background-color: #161d2d;
+}
+.wf-studio select:focus {
+  border-color: rgba(76, 201, 240, 0.72);
+  box-shadow: 0 0 0 2px rgba(76, 201, 240, 0.16);
+}
+.wf-studio select option {
+  background-color: #141925;
+  color: #eef3fb;
+}
+.wf-cat {
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+.wf-cat-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 0;
+  background: transparent;
+  color: #dce5f4;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.wf-cat-head:hover { background: rgba(255, 255, 255, 0.04); }
+.wf-cat-cnt { margin-left: auto; font-size: 11px; color: var(--muted); }
+.wf-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 6px 8px;
+}
+.wf-tpl-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(25, 30, 42, 0.72);
+  color: #e8effa;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, transform 0.12s;
+}
+.wf-tpl-btn:hover {
+  border-color: rgba(76, 201, 240, 0.48);
+  background: rgba(76, 201, 240, 0.1);
+  transform: translateY(-1px);
+}
+.wf-tpl-name { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+.wf-tpl-desc { font-size: 11px; color: var(--muted); line-height: 1.35; }
+
+/* 右侧步骤流卡片 */
+.wf-flow-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.wf-step-card {
+  background: rgba(21, 25, 36, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s;
+}
+.wf-step-card.is-core {
+  border-color: rgba(76, 201, 240, 0.45);
+  background: linear-gradient(180deg, rgba(20, 34, 48, 0.92), rgba(20, 24, 34, 0.96));
+}
+.wf-step-card.is-disabled { opacity: 0.54; }
+.wf-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wf-step-no {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(76, 201, 240, 0.16);
+  color: #7dd3fc;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.wf-step-title-inp {
+  flex: 1;
+  min-width: 150px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #f3f7fe;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  outline: none;
+}
+.wf-step-title-inp:hover,
+.wf-step-title-inp:focus {
+  background: rgba(13, 16, 23, 0.7);
+  border-color: rgba(76, 201, 240, 0.42);
+}
+.wf-impl-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(9, 12, 18, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  color: #9dd5f3;
+  word-break: break-all;
+}
+.wf-impl-tag {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(76, 201, 240, 0.16);
+  color: #7dd3fc;
+}
+.wf-params-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 10px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+.wf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.wf-field input[type="text"],
+.wf-field input[type="number"],
+.wf-field select,
+.wf-field textarea {
+  width: 100%;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0d1017;
+  color: #eef3fb;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+.wf-field input:focus,
+.wf-field select:focus,
+.wf-field textarea:focus { border-color: rgba(76, 201, 240, 0.55); }
+.wf-step-connector {
+  text-align: center;
+  font-size: 11px;
+  color: #67748b;
+  margin: -5px 0;
+  user-select: none;
+}
+.wf-test-out {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: #a7f3d0;
+}
+.wf-test-out.err {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(251, 113, 133, 0.35);
+  color: #fecdd3;
+}
+
+/* 截图特征模板画布标注器（参考 ok-nte 图 2） */
+.wf-crop-stage {
+  position: relative;
+  width: 100%;
+  max-height: 52vh;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(76, 201, 240, 0.35);
+  background: #090b10;
+  user-select: none;
+}
+.wf-crop-canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+.wf-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.wf-tpl-card {
+  background: rgba(20, 24, 34, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wf-tpl-thumb {
+  height: 92px;
+  border-radius: 8px;
+  background: #0b0e14;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.wf-tpl-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* 5 大引擎配置可视化面板（脚本详情页） */
+.eng-sec-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eng-task-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 7px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.eng-task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(13, 16, 23, 0.65);
+  cursor: pointer;
+}
+.eng-task-item:hover { border-color: rgba(76, 201, 240, 0.35); }
+.eng-task-item.is-on {
+  border-color: rgba(76, 201, 240, 0.36);
+  background: rgba(76, 201, 240, 0.08);
+}
+.eng-task-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eng-task-name { font-size: 12.5px; font-weight: 600; color: #eef3fb; }
+.eng-task-desc { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.eng-how-box {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(9, 12, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.eng-how-cmd {
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  color: #9dd5f3;
+  word-break: break-all;
+}
+
+/* 一键巡航全景总览（🗺️ 巡航总览） */
+.wf-ov-stage {
+  background: rgba(17, 21, 31, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wf-ov-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wf-ov-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 12px;
+}
+.wf-ov-game {
+  background: rgba(23, 28, 41, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wf-ov-game.is-custom {
+  border-color: rgba(76, 201, 240, 0.44);
+  box-shadow: inset 0 0 0 1px rgba(76, 201, 240, 0.14);
+}
+.wf-ov-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(10, 13, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.wf-ov-step-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.wf-ov-step-idx {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(76, 201, 240, 0.15);
+  color: #7dd3fc;
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.wf-ov-step-impl {
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  color: #8bb8d6;
+  word-break: break-all;
+}
+.wf-ov-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+}
+.wf-builtin-banner {
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(76, 201, 240, 0.12), rgba(167, 139, 250, 0.09));
+  border: 1px solid rgba(76, 201, 240, 0.32);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

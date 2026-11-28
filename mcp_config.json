@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sq": {
+      "command": "node",
+      "args": ["./mcp-server.mjs"]
+    }
+  }
+}
