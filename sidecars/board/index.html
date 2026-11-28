@@ -30,7 +30,6 @@
       <button class="tab" data-tab="runs">📡 运行监控 <span class="pill" id="cntRuns">0</span></button>
       <button class="tab active" data-tab="calendar">📅 活动日历 <span class="pill pill-sky" id="cntCal">0</span></button>
       <button class="tab" data-tab="report">📰 每日日报 <span class="pill" id="cntReport">未开启</span></button>
-      <button class="tab" data-tab="upstream">🔭 上游追踪 <span class="pill pill-pink" id="cntUp">0</span></button>
       <button class="tab" data-tab="notify">🔔 QQ 与设置</button>
     </nav>
     <div class="top-actions" id="boardTopActions">
@@ -102,19 +101,7 @@
     <!-- 2.5 运行监控（1:1 还原原版 RunsPage 双栏监控 + 异常与 Agent 干预） -->
     <section class="panel panel-runs" id="panel-runs"></section>
 
-    <!-- 3. 上游追踪 -->
-    <section class="panel" id="panel-upstream">
-      <div class="box-card row-between">
-        <div>
-          <strong>🔭 上游参考仓库动态追踪</strong>
-          <div class="muted-sm">监控上游项目发布了哪些新特性，再按需决定是否吸收跟进</div>
-        </div>
-        <button class="btn-primary btn-sm" id="btnCheckUpstream">↻ 检查上游新版本</button>
-      </div>
-      <div id="upstreamList" class="stack-col"></div>
-    </section>
-
-    <!-- 4. SnowLuma QQ 播报与设置 -->
+    <!-- 3. SnowLuma QQ 播报与设置 -->
     <section class="panel" id="panel-notify">
       <div class="box-card">
         <div class="row-between">

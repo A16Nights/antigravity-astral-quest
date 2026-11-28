@@ -2,11 +2,10 @@ import readline from "node:readline";
 import {
   getGamesState,
   getPipelineState,
-  getUpstreamState,
   readRuntimeInfo,
   importFromLegacyDsh
 } from "./lib/store.mjs";
-import { checkAllGamesUpdates, checkGameUpdate, checkUpstreamUpdates } from "./lib/version-check.mjs";
+import { checkAllGamesUpdates, checkGameUpdate } from "./lib/version-check.mjs";
 import { listCalendarActivities, refreshCalendarFromSra } from "./lib/calendar.mjs";
 import { probeSnowLuma, sendQQNotify } from "./lib/snowluma.mjs";
 import { questRunner } from "./lib/runner.mjs";
@@ -97,12 +96,11 @@ const TOOLS = [
   },
   {
     name: "sq_check_updates",
-    description: "通过 GitHub Releases 检测二游脚本更新（可指定单个 gameId 或全部），并可选同步检测上游参考仓库 MultiGameAssistant 的新版本。",
+    description: "通过 GitHub Releases 检测二游脚本更新（可指定单个 gameId 或全部）。",
     inputSchema: {
       type: "object",
       properties: {
-        gameId: { type: "string", description: "可选，仅检测指定游戏 ID；不填则检测全部游戏" },
-        includeUpstream: { type: "boolean", description: "是否同时检测上游参考项目 haaahhhis/MultiGameAssistant 的新版本，默认 true" }
+        gameId: { type: "string", description: "可选，仅检测指定游戏 ID；不填则检测全部游戏" }
       },
       additionalProperties: false
     }
@@ -171,7 +169,6 @@ async function handleToolCall(name, args = {}) {
         st = getGamesState();
       }
       const pipe = getPipelineState();
-      const up = getUpstreamState();
       const summary = (st.games || []).map((g) => ({
         id: g.id,
         name: g.name,
@@ -187,15 +184,13 @@ async function handleToolCall(name, args = {}) {
         lastRunStatus: g.lastRunStatus || "idle"
       }));
       return {
-        content: [{ type: "text", text: JSON.stringify({ games: summary, pipelineOrder: pipe.order, disabled: pipe.disabled, upstream: up.repos }, null, 2) }],
-        structuredContent: { games: summary, pipeline: pipe, upstream: up }
+        content: [{ type: "text", text: JSON.stringify({ games: summary, pipelineOrder: pipe.order, disabled: pipe.disabled }, null, 2) }],
+        structuredContent: { games: summary, pipeline: pipe }
       };
     }
 
     case "sq_check_updates": {
       const gameResults = args.gameId ? [await checkGameUpdate(args.gameId)] : await checkAllGamesUpdates();
-      const includeUp = args.includeUpstream !== false;
-      const upstreamResults = includeUp ? await checkUpstreamUpdates() : [];
       const updatable = gameResults.filter((r) => r.hasUpdate);
       return {
         content: [
@@ -205,14 +200,7 @@ async function handleToolCall(name, args = {}) {
               {
                 checkedGames: gameResults.length,
                 updatableCount: updatable.length,
-                games: gameResults,
-                upstream: upstreamResults.map((u) => ({
-                  repo: u.repo,
-                  followedTag: u.followedTag,
-                  latestTag: u.latestTag,
-                  hasUpdate: u.hasUpdate,
-                  htmlUrl: u.htmlUrl
-                }))
+                games: gameResults
               },
               null,
               2

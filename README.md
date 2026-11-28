@@ -2,7 +2,10 @@
 
 <p>🌐 &nbsp; <strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a></p>
 
-<h1>★ 星辉委托板 · AstralQuest</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+  <img src="assets/readme/hero-light.svg" alt="星辉委托板 · AstralQuest — 多游戏日常调度、巡航流程工坊与二游活动甘特日历管家" width="100%">
+</picture>
 
 <p>
   <a href="https://github.com/A16Nights/antigravity-astral-quest/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-astral-quest?include_prereleases&style=flat-square&label=Beta%20Release&color=4cc9f0&labelColor=1e293b" alt="Release"></a>
@@ -43,7 +46,7 @@
 - **🧩 可编辑模板预设库**：内置零个人路径的纯通用起步预设，并支持新建空白预设、编辑任意预设的步骤与参数、将当前游戏流程一键存为新预设复用。
 
 ### 3. 📦 脚本库、5 大引擎设置透视与多阶段编排
-- **本地脚本导入与 GitHub 更新检测**：一键导入本机已有脚本目录，自动探测可执行文件、版本号与 GitHub Releases 更新；附带独立「🔭 上游追踪」页。
+- **本地脚本导入与 GitHub 更新检测**：一键导入本机已有脚本目录，自动探测可执行文件、版本号与 GitHub Releases 更新。
 - **5 大主流脚本引擎配置可视化**：自动解析 `ok-script`、`MaaFramework / MFAAvalonia`、`MXU`、`BetterGI`、`OneDragon` 与经典 `MAA` 的任务清单与参数，支持查看「🔍 如何实现」；写回原配置前自动留存同目录 `.sweetquest.bak` 备份并提供 **一键还原备份**。
 - **多方案阶段并行编排 & 定时巡航**：支持配置多套流水线方案、同阶段并发执行（如后台模拟器 + 前台 PC 混排）、前台键鼠冲突提示以及按星期/时间点的定时巡航。
 
@@ -51,7 +54,7 @@
 - **双栏实时日志监控 & 异常干预**：每轮运行独立保存日志与自适应卡死判定阈值，出错/卡死时支持自动截屏并唤起 Antigravity Agent 协助诊断或处理，完工后可自动总结汇报。
 - **可自定义 Agent 称呼 & 分场景独立模型开关**：
   - 默认称呼留空显示 **`Agent`**，可在设置页自由修改按钮上的称呼；
-  - 全部 7 个 Agent 协作场景（每日日报总结、查活动/网页源、脚本更新、脚本排障、异常干预、完工总结、上游评估）均支持**单独指定具体模型**（同步本机 Antigravity 官方原生模型，以及通过苍蓝星轨 [Azure Orbit](https://github.com/A16Nights/antigravity-azure-orbit) 或其他方式挂载的外部自定义模型），互不干扰。
+  - 全部 6 个 Agent 协作场景（每日日报总结、查活动/网页源、脚本更新、脚本排障、异常干预、完工总结）均支持**单独指定具体模型**（同步本机 Antigravity 官方原生模型，以及通过苍蓝星轨 [Azure Orbit](https://github.com/A16Nights/antigravity-azure-orbit) 或其他方式挂载的外部自定义模型），互不干扰。
 - **📰 每日活动日报 & 可选 QQ 推送**：纯本地 0 Token 生成每日即将结束/新开活动摘要，可选交由 Agent 润色；支持只读探测本机已运行的 SnowLuma OneBot v11 HTTP 接口推送 QQ 提醒（绝不自动部署或明文保存鉴权凭据）。
 - **✨ 首次使用交互式新手引导（`? 指南`）**：首次打开自动弹出 4 步核心功能与测试版避坑引导，支持点击 `🎯 定位` 自动切页并脉冲高亮真实控件（附带浮动返回条）；已读状态持久化至 `~/.gemini/sweetquest/onboarding.json`，日后随时可点顶栏 **`? 指南`** 重看。
 
@@ -83,7 +86,7 @@ git clone https://github.com/A16Nights/antigravity-astral-quest.git "$env:USERPR
 | --- | --- |
 | `sq_open_board` | 打开星辉委托板全页 / 右侧辅栏可视化面板 |
 | `sq_list_games` | 查看已管理的本地脚本清单、版本、队列与最近运行状态 |
-| `sq_check_updates` | 批量检测已导入脚本的 GitHub Releases 更新与上游追踪版本 |
+| `sq_check_updates` | 批量检测已导入脚本的 GitHub Releases 更新 |
 | `sq_run_pipeline` | 启动单个脚本、完整日常流水线、查询状态或停止运行 |
 | `sq_calendar` | 查询限时活动日历与倒计时，或触发刷新 |
 | `sq_notify_qq` | 通过本机已运行的 OneBot v11 HTTP 接口发送进度/完工播报 |

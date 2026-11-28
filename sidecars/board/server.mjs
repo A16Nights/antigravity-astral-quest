@@ -13,8 +13,6 @@ import {
   saveGamesState,
   getPipelineState,
   savePipelineState,
-  getUpstreamState,
-  saveUpstreamState,
   getNotifyState,
   saveNotifyState,
   getRunsState,
@@ -29,9 +27,7 @@ import {
 import { monitorManager } from "../../lib/monitor.mjs";
 import {
   checkGameUpdate,
-  checkAllGamesUpdates,
-  checkUpstreamUpdates,
-  markUpstreamFollowed
+  checkAllGamesUpdates
 } from "../../lib/version-check.mjs";
 import {
   LOCAL_MEDIA_DIR,
@@ -416,7 +412,6 @@ const server = http.createServer(async (req, res) => {
         plans: getPlansOverview(),
         report: getReportOverview(),
         calendar: listCalendarActivities({ includeEnded: false }),
-        upstream: getUpstreamState(),
         notify,
         runs: getRunsState(),
         runItems: listRunItems(),
@@ -1058,15 +1053,6 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const result = await checkGameUpdate(String(body.id || ""));
       return sendJson(res, 200, { ok: true, result, games: getGamesState() });
-    }
-    if (req.method === "POST" && pathname === "/api/upstream/check") {
-      const results = await checkUpstreamUpdates();
-      return sendJson(res, 200, { ok: true, results, upstream: getUpstreamState() });
-    }
-    if (req.method === "POST" && pathname === "/api/upstream/follow") {
-      const body = await readBody(req);
-      const item = markUpstreamFollowed(String(body.id || "mga-upstream"), body.tag);
-      return sendJson(res, 200, { ok: true, item, upstream: getUpstreamState() });
     }
 
     // 活动日历

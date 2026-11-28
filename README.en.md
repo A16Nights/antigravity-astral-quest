@@ -2,7 +2,10 @@
 
 <p>🌐 &nbsp; <a href="README.md">简体中文</a> &nbsp;·&nbsp; <strong>English</strong></p>
 
-<h1>★ AstralQuest · 星辉委托板</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-en-dark.svg">
+  <img src="assets/readme/hero-en-light.svg" alt="AstralQuest — Multi-Game Daily Scheduler, Visual Workflow Studio &amp; Gacha Calendar" width="100%">
+</picture>
 
 <p>
   <a href="https://github.com/A16Nights/antigravity-astral-quest/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-astral-quest?include_prereleases&style=flat-square&label=Beta%20Release&color=4cc9f0&labelColor=1e293b" alt="Release"></a>
@@ -38,7 +41,7 @@
   - **Zero-Dependency Screen Template Matcher**: Fullscreen capture, HTML5 Canvas drag-to-crop, and two-stage Windows .NET `Bitmap.LockBits` matching (no Python or OpenCV required).
   - **Editable Preset Library**: Clean, path-free starter presets that you can customize, duplicate, create from scratch, or save directly from any game's workflow.
 - **📦 Script Library & 5-Engine Config Viewer**: Inspect and edit configs for `ok-script`, `MaaFramework/MFAAvalonia`, `MXU`, `BetterGI`, `OneDragon`, and `MAA` with automatic `.sweetquest.bak` backups and one-click restore, plus GitHub Release checks and multi-stage parallel/scheduled plans.
-- **📡 Run Monitor, Daily Digest & Per-Scene Agent Models**: Live per-run log streaming, adaptive stall detection, automatic screenshot + Antigravity Agent intervention, customizable Agent display name (defaults to `Agent`), and **independent model selectors for every Agent action button** (daily digest, event updates, script updates, troubleshooting, incident intervention, run summaries, and upstream review).
+- **📡 Run Monitor, Daily Digest & Per-Scene Agent Models**: Live per-run log streaming, adaptive stall detection, automatic screenshot + Antigravity Agent intervention, customizable Agent display name (defaults to `Agent`), and **independent model selectors for every Agent action button** (daily digest, event updates, script updates, troubleshooting, incident intervention, and run summaries).
 - **✨ First-Run Interactive Onboarding (`? 指南`)**: A 4-step walkthrough opens automatically on first launch with live UI spotlight buttons that switch tabs and pulse-highlight real controls, persisted to `~/.gemini/sweetquest/onboarding.json` and reopenable anytime from the top bar.
 
 ---

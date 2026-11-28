@@ -967,8 +967,7 @@ const SCENE_MODEL_META = [
   { key: "scriptUpdate", label: "更新脚本", placeholder: "搜索更新脚本用的模型..." },
   { key: "scriptFix", label: "脚本排障", placeholder: "搜索脚本排障用的模型..." },
   { key: "intervene", label: "异常自动/手动干预", placeholder: "搜索异常干预用的模型..." },
-  { key: "summary", label: "任务完工总结汇报", placeholder: "搜索完工总结用的模型..." },
-  { key: "upstream", label: "评估上游新功能", placeholder: "搜索评估上游用的模型..." }
+  { key: "summary", label: "任务完工总结汇报", placeholder: "搜索完工总结用的模型..." }
 ];
 
 function getLocalSceneModelsCache() {
@@ -1317,12 +1316,10 @@ function renderAll() {
   const runner = STATE.runner || { running: false, logs: [] };
   const calItems = STATE.calendar?.items || [];
   const calStats = STATE.calendar?.stats || {};
-  const upRepos = STATE.upstream?.repos || [];
 
   document.getElementById("dataDirHint").textContent = "独立数据目录: " + (STATE.dataDir || "~/.gemini/sweetquest");
   document.getElementById("cntGames").textContent = String(games.length);
   document.getElementById("cntCal").textContent = String(calStats.ongoing ?? calItems.length);
-  document.getElementById("cntUp").textContent = String(upRepos.filter((u) => u.hasUpdate).length);
 
   // 渲染活动日历
   renderCalendar();
@@ -1337,27 +1334,6 @@ function renderAll() {
   document.getElementById("btnStartAll").disabled = Boolean(runner.running);
   document.getElementById("btnStop").style.display = runner.running ? "inline-flex" : "none";
   if (typeof window.renderBoardStudio === "function") window.renderBoardStudio();
-
-  // 渲染上游追踪
-  document.getElementById("upstreamList").innerHTML = upRepos.map((u) => `
-    <div class="box-card">
-      <div class="row-between">
-        <div class="btn-row">
-          <strong>${esc(u.name)}</strong>
-          <span class="pill">${esc(u.repo)}</span>
-          <span class="pill pill-sky">已跟进 ${esc(u.followedTag || "无")}</span>
-          ${u.latestTag ? `<span class="pill ${u.hasUpdate ? "pill-pink" : "pill-mint"}">最新 ${esc(u.latestTag)}</span>` : ""}
-        </div>
-        <div class="btn-row">
-          ${u.latestTag ? `<button class="btn-sm" data-fb-key="up-follow-${esc(u.id)}" onclick="markFollowed('${esc(u.id)}', '${esc(u.latestTag)}', this)">✓ 标记已跟进</button>` : ""}
-          ${window.renderSceneModelSelectHtml("upstream", { compact: true, idSuffix: u.id })}
-          <button class="btn-sm btn-sky" data-fb-key="up-eval-${esc(u.id)}" onclick="askAgyUpstream('${esc(u.id)}', this)">✨ 让${esc(agentName())}评估新功能</button>
-        </div>
-      </div>
-      ${u.error ? `<div style="color:var(--danger); font-size:12px;">检查出错: ${esc(u.error)}</div>` : ""}
-      ${u.body ? `<pre class="changelog">${esc(u.body)}</pre>` : `<div class="muted-sm">点击上方「检查上游新版本」拉取最新 Release 说明</div>`}
-    </div>
-  `).join("");
 
   // 渲染通知设置与 Agent 会话分组设置
   const n = STATE.notify || {};
@@ -1819,7 +1795,7 @@ window.removeCustomGamePage = async (id, name) => {
   } catch (e) { toast(e.message); }
 };
 
-// ==================== 委托看板 / 上游 / QQ 交互 ====================
+// ==================== 委托看板 / QQ 与设置交互 ====================
 async function savePipelineFlags() {
   const pipe = STATE.pipeline;
   pipe.continueOnError = document.getElementById("chkContinueErr").checked;
@@ -1892,25 +1868,6 @@ window.askAgyFix = async (id, btn = null) => {
   if (!g) return;
   const prompt = `星辉委托板里的「${g.name}」（目录：${g.dir}，最近状态：${g.lastRunStatus} ${g.lastRunDetail || ""}）需要你帮我排查一下日志和配置问题。`;
   await dispatchAgyTask({ title: "排障: " + g.name, prompt, scene: "scriptFix", okMsg: `已新建 ${agentName()} 排障会话`, btn, fbKey: `agy-fix-${id}` });
-};
-
-window.askAgyUpstream = async (id, btn = null) => {
-  const u = (STATE.upstream?.repos || []).find((x) => x.id === id);
-  if (!u) return;
-  const prompt = `上游参考项目 ${u.repo} 发布了新版本 ${u.latestTag}（已跟进到 ${u.followedTag}），请帮我看看这次更新了哪些值得吸收到我们「星辉委托板」的好功能：\n\n${(u.body || "").slice(0, 800)}`;
-  await dispatchAgyTask({ title: "评估上游更新: " + u.latestTag, prompt, scene: "upstream", okMsg: `已新建 ${agentName()} 上游评估会话`, btn, fbKey: `up-eval-${id}` });
-};
-
-window.markFollowed = async (id, tag, btn = null) => {
-  await window.sqWithBtn(
-    btn || `up-follow-${id}`,
-    { fbKey: `up-follow-${id}`, busyLabel: "标记中...", okLabel: "✓ 已跟进", okToast: "已标记跟进至 " + tag },
-    async () => {
-      const r = await api("/api/upstream/follow", { method: "POST", body: JSON.stringify({ id, tag }) });
-      STATE.upstream = r.upstream;
-      renderAll();
-    }
-  );
 };
 
 function renderGameStallSelect(val) {
@@ -2055,19 +2012,6 @@ document.getElementById("btnSaveGame").onclick = async function () {
       STATE.games = r.games;
       STATE.pipeline = r.pipeline;
       document.getElementById("gameModal").close();
-      renderAll();
-    }
-  );
-};
-
-document.getElementById("btnCheckUpstream").onclick = async function () {
-  toast("正在查询上游最新 Release...", "info");
-  await window.sqWithBtn(
-    this,
-    { busyLabel: "查询中...", okLabel: "✓ 已刷新", okToast: "上游追踪已刷新" },
-    async () => {
-      const r = await api("/api/upstream/check", { method: "POST" });
-      STATE.upstream = r.upstream;
       renderAll();
     }
   );

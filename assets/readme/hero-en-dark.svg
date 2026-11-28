@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="AstralQuest — Native Antigravity Multi-Game Daily Scheduler, Workflow Studio & Gacha Calendar">
+  <defs>
+    <linearGradient id="aqed_bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0e1019"/>
+      <stop offset="52%" stop-color="#18142b"/>
+      <stop offset="100%" stop-color="#0f1726"/>
+    </linearGradient>
+    <linearGradient id="aqed_starGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffd584"/>
+      <stop offset="50%" stop-color="#f7a8c4"/>
+      <stop offset="100%" stop-color="#4cc9f0"/>
+    </linearGradient>
+    <linearGradient id="aqed_starGradLight" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="52%" stop-color="#db2777"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="aqed_sqBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3f2f64"/>
+      <stop offset="55%" stop-color="#261d40"/>
+      <stop offset="100%" stop-color="#17122a"/>
+    </linearGradient>
+    <linearGradient id="aqed_sqGold" x1="22" y1="18" x2="106" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffd584"/>
+      <stop offset="50%" stop-color="#f7a8c4"/>
+      <stop offset="100%" stop-color="#9ad8ff"/>
+    </linearGradient>
+    <linearGradient id="aqed_barCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4cc9f0"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+    <linearGradient id="aqed_barGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffd584"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="aqed_barPink" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f7a8c4"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <radialGradient id="aqed_glowGold" cx="14%" cy="22%" r="42%">
+      <stop offset="0%" stop-color="#ffd584" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ffd584" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aqed_glowCyan" cx="86%" cy="20%" r="48%">
+      <stop offset="0%" stop-color="#4cc9f0" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#4cc9f0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aqed_glowPink" cx="62%" cy="92%" r="44%">
+      <stop offset="0%" stop-color="#f7a8c4" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#f7a8c4" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="aqed_gridPat" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#a78bfa" stroke-width="0.8" stroke-opacity="0.075"/>
+    </pattern>
+    <clipPath id="aqed_outerClip">
+      <rect x="2" y="2" width="1196" height="296" rx="22"/>
+    </clipPath>
+    <clipPath id="aqed_cardClip">
+      <rect x="0" y="0" width="366" height="216" rx="16"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#aqed_outerClip)">
+    <!-- Canvas background & ambient aurora -->
+    <rect x="2" y="2" width="1196" height="296" rx="22" fill="url(#aqed_bgGrad)"/>
+    <rect x="2" y="2" width="1196" height="296" fill="url(#aqed_gridPat)"/>
+    <rect x="2" y="2" width="1196" height="296" fill="url(#aqed_glowGold)"/>
+    <rect x="2" y="2" width="1196" height="296" fill="url(#aqed_glowCyan)"/>
+    <rect x="2" y="2" width="1196" height="296" fill="url(#aqed_glowPink)"/>
+
+    <!-- Top starlight ribbon -->
+    <rect x="2" y="2" width="1196" height="4" fill="url(#aqed_starGrad)"/>
+
+    <!-- Subtle astral constellation arcs behind right panel -->
+    <g fill="none" stroke="rgba(255, 213, 132, 0.22)" stroke-width="1.2">
+      <ellipse cx="975" cy="150" rx="240" ry="118" transform="rotate(-14 975 150)" stroke-dasharray="5 7"/>
+      <ellipse cx="975" cy="150" rx="192" ry="86" transform="rotate(10 975 150)" opacity="0.7"/>
+    </g>
+
+    <!-- Twinkling four-point stars & starlight dust -->
+    <g fill="#ffd584">
+      <path d="M754 44 l2.2 6.2 6.2 2.2 -6.2 2.2 -2.2 6.2 -2.2 -6.2 -6.2 -2.2 6.2 -2.2 z" opacity="0.85"/>
+      <path d="M1170 52 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6 z" opacity="0.75"/>
+      <circle cx="744" cy="252" r="2.2" opacity="0.65"/>
+      <circle cx="152" cy="52" r="2" opacity="0.6"/>
+    </g>
+    <g fill="#9ad8ff">
+      <path d="M776 266 l1.4 4 4 1.4 -4 1.4 -1.4 4 -1.4 -4 -4 -1.4 4 -1.4 z" opacity="0.75"/>
+      <circle cx="66" cy="242" r="2" opacity="0.55"/>
+      <circle cx="718" cy="76" r="1.8" opacity="0.5"/>
+    </g>
+
+    <!-- Left AstralQuest Emblem (faithful to assets/logo.svg) -->
+    <g transform="translate(42, 92) scale(0.86)">
+      <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#aqed_sqBg)" stroke="url(#aqed_sqGold)" stroke-width="4"/>
+      <rect x="24" y="24" width="80" height="82" rx="14" fill="#ffffff" fill-opacity="0.07" stroke="url(#aqed_sqGold)" stroke-width="2.5"/>
+      <path d="M46 20 h36 a6 6 0 0 1 6 6 v6 h-48 v-6 a6 6 0 0 1 6 -6 z" fill="url(#aqed_sqGold)"/>
+      <circle cx="64" cy="24" r="3" fill="#251d3d"/>
+      <path d="M64 43 l4.8 11.2 12.2 1.1 -9.2 8.1 2.7 12 -10.5 -6.2 -10.5 6.2 2.7 -12 -9.2 -8.1 12.2 -1.1 z" fill="url(#aqed_sqGold)"/>
+      <rect x="38" y="83" width="52" height="6" rx="3" fill="#ffd584" fill-opacity="0.88"/>
+      <rect x="46" y="93" width="36" height="5" rx="2.5" fill="#9ad8ff" fill-opacity="0.76"/>
+    </g>
+
+    <!-- Eyebrow badge -->
+    <g transform="translate(178, 46)">
+      <rect width="474" height="28" rx="14" fill="rgba(30, 25, 52, 0.84)" stroke="rgba(255, 213, 132, 0.45)" stroke-width="1"/>
+      <circle cx="15" cy="14" r="3.5" fill="url(#aqed_starGrad)"/>
+      <text x="27" y="18.2" font-size="11" font-weight="700" letter-spacing="1.1" fill="#ffd584" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">ASTRALQUEST  ·  GOOGLE ANTIGRAVITY NATIVE PLUGIN  ·  BETA v0.1.0</text>
+    </g>
+
+    <!-- Main Title (native tspan flow for exact kerning) -->
+    <text x="178" y="122" font-size="37" font-weight="800" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">AstralQuest<tspan dx="12" font-size="28" font-weight="700" fill="#7c869c">·</tspan><tspan dx="12" font-size="35" font-weight="800" fill="url(#aqed_starGrad)">星辉委托板</tspan></text>
+
+    <!-- Tagline & Highlights -->
+    <text x="178" y="160" font-size="16.5" font-weight="600" fill="#dce3f2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">Multi-Game Daily Scheduler · Visual Workflow Studio · Gacha Calendar</text>
+    <text x="178" y="190" font-size="13.8" font-weight="500" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">Zero-Dep Native Windows Hub · 5-Engine Configs · Per-Scene Agent Models</text>
+
+    <!-- Feature Pills -->
+    
+        <g transform="translate(178, 222)">
+          <rect width="132" height="32" rx="16" fill="rgba(25, 29, 44, 0.84)" stroke="rgba(148, 163, 184, 0.28)" stroke-width="1"/>
+          <circle cx="15" cy="16" r="3.8" fill="#4cc9f0"/>
+          <text x="27" y="20.5" font-size="12.5" font-weight="600" fill="#e6ecf7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">Gantt Calendar</text>
+        </g>
+        <g transform="translate(320, 222)">
+          <rect width="140" height="32" rx="16" fill="rgba(25, 29, 44, 0.84)" stroke="rgba(148, 163, 184, 0.28)" stroke-width="1"/>
+          <circle cx="15" cy="16" r="3.8" fill="#f5b95b"/>
+          <text x="27" y="20.5" font-size="12.5" font-weight="600" fill="#e6ecf7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">19-Block Studio</text>
+        </g>
+        <g transform="translate(470, 222)">
+          <rect width="140" height="32" rx="16" fill="rgba(25, 29, 44, 0.84)" stroke="rgba(148, 163, 184, 0.28)" stroke-width="1"/>
+          <circle cx="15" cy="16" r="3.8" fill="#f48fb1"/>
+          <text x="27" y="20.5" font-size="12.5" font-weight="600" fill="#e6ecf7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">Zero-Dep Vision</text>
+        </g>
+        <g transform="translate(620, 222)">
+          <rect width="120" height="32" rx="16" fill="rgba(25, 29, 44, 0.84)" stroke="rgba(148, 163, 184, 0.28)" stroke-width="1"/>
+          <circle cx="15" cy="16" r="3.8" fill="#a78bfa"/>
+          <text x="27" y="20.5" font-size="12.5" font-weight="600" fill="#e6ecf7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">Per-Scene AI</text>
+        </g>
+
+    <!-- Right Showcase: Mini Gantt Calendar + Workflow Studio Card -->
+    <g transform="translate(792, 42)">
+      <g clip-path="url(#aqed_cardClip)">
+        <rect x="0" y="0" width="366" height="216" rx="16" fill="rgba(18, 21, 33, 0.88)"/>
+        <!-- Card header bar -->
+        <rect x="0" y="0" width="366" height="34" fill="rgba(255, 255, 255, 0.035)"/>
+        <line x1="0" y1="34" x2="366" y2="34" stroke="rgba(255, 255, 255, 0.08)" stroke-width="1"/>
+        <circle cx="16" cy="17" r="4" fill="#f87171" opacity="0.82"/>
+        <circle cx="30" cy="17" r="4" fill="#fbbf24" opacity="0.85"/>
+        <circle cx="44" cy="17" r="4" fill="#4ade80" opacity="0.82"/>
+        <text x="62" y="21" font-size="10.5" font-weight="700" letter-spacing="0.9" fill="#8b94a5" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, monospace">TIMELINE · STUDIO</text>
+        <g transform="translate(298, 7)">
+          <rect width="54" height="20" rx="10" fill="rgba(74, 222, 128, 0.14)" stroke="rgba(74, 222, 128, 0.42)" stroke-width="1"/>
+          <circle cx="12" cy="10" r="3" fill="#4ade80"/>
+          <text x="20" y="13.6" font-size="9.5" font-weight="700" fill="#4ade80" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, monospace">LIVE</text>
+        </g>
+
+        <!-- Upper Section: Mini Event Gantt Timeline -->
+        <g transform="translate(16, 46)">
+          <!-- Vertical day ticks -->
+          <line x1="68" y1="0" x2="68" y2="86" stroke="rgba(255, 255, 255, 0.065)" stroke-width="1"/>
+          <line x1="138" y1="0" x2="138" y2="86" stroke="rgba(255, 255, 255, 0.065)" stroke-width="1"/>
+          <line x1="208" y1="0" x2="208" y2="86" stroke="rgba(255, 255, 255, 0.065)" stroke-width="1"/>
+          <line x1="278" y1="0" x2="278" y2="86" stroke="rgba(255, 255, 255, 0.065)" stroke-width="1"/>
+
+          <!-- Gantt Row 1 (Cyan) -->
+          <rect x="0" y="4" width="334" height="22" rx="6" fill="rgba(255, 255, 255, 0.05)"/>
+          <rect x="6" y="8" width="28" height="14" rx="4" fill="url(#aqed_barCyan)" opacity="0.28"/>
+          <circle cx="13" cy="15" r="3" fill="#4cc9f0"/>
+          <rect x="44" y="8" width="174" height="14" rx="7" fill="url(#aqed_barCyan)"/>
+          <circle cx="318" cy="15" r="6" fill="none" stroke="rgba(255, 255, 255, 0.14)" stroke-width="2"/>
+          <circle cx="318" cy="15" r="6" fill="none" stroke="#4cc9f0" stroke-width="2" stroke-dasharray="28 10" transform="rotate(-90 318 15)"/>
+
+          <!-- Gantt Row 2 (Gold) -->
+          <rect x="0" y="32" width="334" height="22" rx="6" fill="rgba(255, 255, 255, 0.05)"/>
+          <rect x="6" y="36" width="28" height="14" rx="4" fill="url(#aqed_barGold)" opacity="0.28"/>
+          <circle cx="13" cy="43" r="3" fill="#f5b95b"/>
+          <rect x="92" y="36" width="194" height="14" rx="7" fill="url(#aqed_barGold)"/>
+          <circle cx="318" cy="43" r="6" fill="none" stroke="rgba(255, 255, 255, 0.14)" stroke-width="2"/>
+          <circle cx="318" cy="43" r="6" fill="none" stroke="#f5b95b" stroke-width="2" stroke-dasharray="22 16" transform="rotate(-90 318 43)"/>
+
+          <!-- Gantt Row 3 (Pink/Violet) -->
+          <rect x="0" y="60" width="334" height="22" rx="6" fill="rgba(255, 255, 255, 0.05)"/>
+          <rect x="6" y="64" width="28" height="14" rx="4" fill="url(#aqed_barPink)" opacity="0.28"/>
+          <circle cx="13" cy="71" r="3" fill="#f48fb1"/>
+          <rect x="62" y="64" width="142" height="14" rx="7" fill="url(#aqed_barPink)"/>
+          <circle cx="318" cy="71" r="6" fill="none" stroke="rgba(255, 255, 255, 0.14)" stroke-width="2"/>
+          <circle cx="318" cy="71" r="6" fill="none" stroke="#4ade80" stroke-width="2" stroke-dasharray="38 0" transform="rotate(-90 318 71)"/>
+
+          <!-- Golden "Today" vertical cursor -->
+          <line x1="162" y1="-2" x2="162" y2="88" stroke="#f5b95b" stroke-width="1.6" stroke-dasharray="3 3"/>
+          <polygon points="157,-4 167,-4 162,3" fill="#f5b95b"/>
+        </g>
+
+        <!-- Divider between Timeline and Workflow Studio -->
+        <line x1="16" y1="145" x2="350" y2="145" stroke="rgba(255, 255, 255, 0.08)" stroke-width="1"/>
+
+        <!-- Lower Section: Mini Workflow Studio Pipeline -->
+        <g transform="translate(16, 158)">
+          <!-- Node 1 -->
+          <rect x="0" y="4" width="96" height="36" rx="10" fill="rgba(28, 33, 50, 0.94)" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1"/>
+          <rect x="9" y="13" width="6" height="18" rx="3" fill="#4cc9f0"/>
+          <text x="23" y="26.5" font-size="11.5" font-weight="600" fill="#e2e8f0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">ADB / Win</text>
+
+          <!-- Connector 1 -> 2 -->
+          <line x1="96" y1="22" x2="117" y2="22" stroke="url(#aqed_starGrad)" stroke-width="1.8" stroke-dasharray="3 2"/>
+          <polygon points="114,18 121,22 114,26" fill="#f5b95b"/>
+
+          <!-- Node 2 -->
+          <rect x="122" y="4" width="94" height="36" rx="10" fill="rgba(28, 33, 50, 0.94)" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1"/>
+          <rect x="131" y="13" width="6" height="18" rx="3" fill="#f5b95b"/>
+          <text x="145" y="26.5" font-size="11.5" font-weight="600" fill="#e2e8f0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">Vision</text>
+
+          <!-- Connector 2 -> 3 -->
+          <line x1="216" y1="22" x2="237" y2="22" stroke="url(#aqed_starGrad)" stroke-width="1.8" stroke-dasharray="3 2"/>
+          <polygon points="234,18 241,22 234,26" fill="#f48fb1"/>
+
+          <!-- Node 3 -->
+          <rect x="242" y="4" width="92" height="36" rx="10" fill="rgba(28, 33, 50, 0.94)" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1"/>
+          <rect x="251" y="13" width="6" height="18" rx="3" fill="#4ade80"/>
+          <text x="265" y="26.5" font-size="11.5" font-weight="600" fill="#e2e8f0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">Runner</text>
+        </g>
+      </g>
+      <rect x="0" y="0" width="366" height="216" rx="16" fill="none" stroke="rgba(255, 255, 255, 0.13)" stroke-width="1.3"/>
+    </g>
+  </g>
+
+  <rect x="2" y="2" width="1196" height="296" rx="22" fill="none" stroke="rgba(255, 213, 132, 0.24)" stroke-width="1.5"/>
+</svg>

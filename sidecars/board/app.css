@@ -1327,7 +1327,7 @@ a.tl-source-pill:hover { border-color: rgba(76, 201, 240, 0.4); color: #fff; }
   font-size: 13px;
 }
 
-/* ==================== 其他标签页样式（委托看板 / 上游 / 设置） ==================== */
+/* ==================== 其他标签页样式（委托看板 / 设置） ==================== */
 .summary-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
