@@ -896,7 +896,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && pathname === "/api/report/preview-image") {
       const target = url.searchParams.get("target") === "group" ? "group" : "personal";
-      const rendered = await renderDailyReportImage({ target });
+      const groupId = String(url.searchParams.get("groupId") || "").trim();
+      const rendered = await renderDailyReportImage({ target, groupId });
       if (!rendered.ok || !rendered.filePath || !fs.existsSync(rendered.filePath)) {
         return sendJson(res, 500, { ok: false, error: rendered.error || "生成日报图片失败" });
       }
@@ -909,15 +910,18 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && pathname === "/api/report/settings") {
       const body = await readBody(req);
       saveReportState(body);
-      return sendJson(res, 200, { ok: true, report: getReportOverview() });
+      return sendJson(res, 200, { ok: true, report: getReportOverview(), notify: getNotifyState() });
     }
     if (req.method === "POST" && pathname === "/api/report/send") {
       const body = await readBody(req);
       const target = body.target === "group" ? "group" : "personal";
+      const groupId = String(body.groupId || "").trim();
       const resSend = await sendDailyReportNow({
         refreshFirst: body.refreshFirst !== false,
         trigger: "manual",
-        target
+        target,
+        groupId,
+        onlyEnabledGroups: Boolean(body.onlyEnabledGroups)
       });
       return sendJson(res, 200, { ...resSend, calendar: listCalendarActivities({ includeEnded: false }) });
     }

@@ -939,16 +939,10 @@ window.pickSqSelect = function pickSqSelect(id, val) {
     }
   } else if (id === "reportAiModel") {
     if (typeof window.saveReportPatch === "function") window.saveReportPatch({ aiModel: val });
-  } else if (id === "reportGroupHour" || id === "reportGroupMin") {
-    const [curH, curM] = String(STATE?.report?.settings?.group?.at || "12:00").split(":");
-    const nextAt = id === "reportGroupHour" ? `${val}:${curM || "00"}` : `${curH || "12"}:${val}`;
-    if (typeof window.saveReportPatch === "function") window.saveReportPatch({ group: { at: nextAt } });
-  } else if (id === "reportGroupSoonDays") {
-    if (typeof window.saveReportPatch === "function") {
-      window.saveReportPatch({ group: { soonDays: Math.max(1, Math.min(30, Number(val) || 3)) } });
+  } else if (id === "reportGroupHour" || id === "reportGroupMin" || id === "reportGroupSoonDays" || id === "reportGroupAiModel") {
+    if (typeof window.handleGroupReportSelectChange === "function") {
+      window.handleGroupReportSelectChange(id, val);
     }
-  } else if (id === "reportGroupAiModel") {
-    if (typeof window.saveReportPatch === "function") window.saveReportPatch({ group: { aiModel: val } });
   } else if (id === "gameStallMin") {
     const hidden = document.getElementById("fStall");
     if (hidden) hidden.value = String(val || "15");
@@ -2224,6 +2218,7 @@ document.getElementById("btnSaveNotify").onclick = async function () {
         })
       });
       STATE.notify = r.notify;
+      try { const rr = await api("/api/report"); if (rr?.report) STATE.report = rr.report; } catch {}
       renderAll();
     }
   );
@@ -2235,6 +2230,7 @@ document.getElementById("btnTestNotify").onclick = async function () {
     async () => {
       const r = await api("/api/notify/test", { method: "POST", body: JSON.stringify({}) });
       STATE.notify = r.notify;
+      try { const rr = await api("/api/report"); if (rr?.report) STATE.report = rr.report; } catch {}
       renderAll();
     }
   );
