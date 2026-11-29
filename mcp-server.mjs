@@ -7,7 +7,7 @@ import {
 } from "./lib/store.mjs";
 import { checkAllGamesUpdates, checkGameUpdate } from "./lib/version-check.mjs";
 import { listCalendarActivities, refreshCalendarFromSra } from "./lib/calendar.mjs";
-import { probeSnowLuma, sendQQNotify } from "./lib/snowluma.mjs";
+import { probeSnowLuma, sendQQNotify, sendQQGroupNotify } from "./lib/snowluma.mjs";
 import { questRunner } from "./lib/runner.mjs";
 
 const PROTOCOL_VERSION = "2024-11-05";
@@ -19,7 +19,10 @@ function send(msg) {
 
 function buildBoardShellHtml(rt) {
   const online = Boolean(rt?.alive && rt?.url);
-  const iframeUrl = online ? rt.url : "";
+  const rawUrl = online ? String(rt.url) : "";
+  const iframeUrl = rawUrl
+    ? rawUrl + (rawUrl.includes("?") ? "&" : "?") + "embed=global"
+    : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -131,13 +134,14 @@ const TOOLS = [
   },
   {
     name: "sq_notify_qq",
-    description: "通过本机已运行的 SnowLuma OneBot HTTP 接口探活或向用户 QQ 发送精简的日常完工/异常播报。",
+    description: "通过本机已运行的 SnowLuma OneBot HTTP 接口探活，或向用户个人 QQ / 指定 QQ 群发送精简的日常完工、异常或活动日报播报。",
     inputSchema: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["probe", "send"], description: "probe 探活，send 发送私聊消息" },
-        message: { type: "string", description: "action=send 时要发送的消息正文" },
-        targetQQ: { type: "string", description: "可选接收 QQ 号，默认读插件配置中的 ownerQQ" }
+        action: { type: "string", enum: ["probe", "send", "send_group"], description: "probe 探活，send 发送私聊消息，send_group 发送群消息" },
+        message: { type: "string", description: "send / send_group 时要发送的消息正文" },
+        targetQQ: { type: "string", description: "可选接收 QQ 号，默认读插件配置中的 ownerQQ" },
+        groupId: { type: "string", description: "可选接收 QQ 群号（多个用逗号分隔），不填则使用配置中全部群日报目标群" }
       },
       additionalProperties: false
     }
@@ -270,6 +274,11 @@ async function handleToolCall(name, args = {}) {
       if (act === "send") {
         if (!args.message) throw new Error("send 需要提供 message");
         const res = await sendQQNotify(args.message, { targetQQ: args.targetQQ || "" });
+        return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
+      }
+      if (act === "send_group") {
+        if (!args.message) throw new Error("send_group 需要提供 message");
+        const res = await sendQQGroupNotify(args.message, { groupIds: args.groupId || null });
         return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
       }
       throw new Error(`未知 action: ${act}`);

@@ -939,6 +939,16 @@ window.pickSqSelect = function pickSqSelect(id, val) {
     }
   } else if (id === "reportAiModel") {
     if (typeof window.saveReportPatch === "function") window.saveReportPatch({ aiModel: val });
+  } else if (id === "reportGroupHour" || id === "reportGroupMin") {
+    const [curH, curM] = String(STATE?.report?.settings?.group?.at || "12:00").split(":");
+    const nextAt = id === "reportGroupHour" ? `${val}:${curM || "00"}` : `${curH || "12"}:${val}`;
+    if (typeof window.saveReportPatch === "function") window.saveReportPatch({ group: { at: nextAt } });
+  } else if (id === "reportGroupSoonDays") {
+    if (typeof window.saveReportPatch === "function") {
+      window.saveReportPatch({ group: { soonDays: Math.max(1, Math.min(30, Number(val) || 3)) } });
+    }
+  } else if (id === "reportGroupAiModel") {
+    if (typeof window.saveReportPatch === "function") window.saveReportPatch({ group: { aiModel: val } });
   } else if (id === "gameStallMin") {
     const hidden = document.getElementById("fStall");
     if (hidden) hidden.value = String(val || "15");
@@ -1221,6 +1231,93 @@ function renderAgySettingsCard() {
   }
 }
 
+window.sqOpenConversationPreview = async function sqOpenConversationPreview(conversationId) {
+  const id = String(conversationId || "").trim();
+  if (!id) return;
+  let dlg = document.getElementById("sqConvPreviewModal");
+  if (!dlg) {
+    dlg = document.createElement("dialog");
+    dlg.id = "sqConvPreviewModal";
+    dlg.style.cssText = "max-width:760px;width:92vw;max-height:84vh;padding:0;border:1px solid rgba(124,156,255,0.32);border-radius:14px;background:#141824;color:#edf1f7;box-shadow:0 20px 60px rgba(0,0,0,0.65);overflow:hidden;";
+    document.body.appendChild(dlg);
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+  }
+  const renderLoading = () => {
+    dlg.innerHTML = `
+      <div style="display:flex;flex-direction:column;max-height:84vh;">
+        <div style="display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.08);background:#181d2c;">
+          <strong style="font-size:15px;">💬 会话内容预览 #${esc(id.slice(0, 8))}</strong>
+          <span style="flex:1;"></span>
+          <button class="runs-btn" onclick="document.getElementById('sqConvPreviewModal').close()">关闭</button>
+        </div>
+        <div style="padding:26px;text-align:center;color:#9aa7c2;font-size:13px;">正在读取 Antigravity 本机会话记录...</div>
+      </div>
+    `;
+  };
+  renderLoading();
+  if (!dlg.open) dlg.showModal();
+
+  try {
+    const r = await api(`/api/agy/conversation-preview?id=${encodeURIComponent(id)}&limit=14`);
+    const title = r.title || `会话 #${id.slice(0, 8)}`;
+    const runningBadge = r.runState === "RUN_STATE_RUNNING"
+      ? `<span class="r-badge live">处理中</span>`
+      : r.exists
+        ? `<span class="r-badge ok">空闲</span>`
+        : `<span class="r-badge warn">未找到记录</span>`;
+    const isGlobal = new URLSearchParams(location.search).get("embed") === "global";
+    const tipText = isGlobal
+      ? "提示：左侧全页入口受限于 Antigravity 宿主协议，无法自动切到会话标签页；可直接在此阅读最新回复，或在左侧栏点击同名会话进入（从右侧辅栏打开星辉委托板时支持一键直跳）。"
+      : "可直接在此查看该会话的最新对话内容，或点击右上角复制完整 ID。";
+    const msgs = Array.isArray(r.messages) ? r.messages : [];
+    const bodyHtml = msgs.length
+      ? msgs.map((m) => {
+          const isAi = m.role === "assistant";
+          const tStr = m.at ? new Date(m.at).toLocaleString("zh-CN", { hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+          return `
+            <div style="padding:10px 12px;border-radius:10px;border:1px solid ${isAi ? "rgba(124,156,255,0.28)" : "rgba(255,255,255,0.08)"};background:${isAi ? "rgba(124,156,255,0.08)" : "rgba(255,255,255,0.03)"};">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;color:#9aa7c2;">
+                <strong style="color:${isAi ? "#8ec5ff" : "#ffd584"};">${isAi ? esc(window.getAgentName()) : "委托板触发 / 用户"}</strong>
+                ${tStr ? `<span>${esc(tStr)}</span>` : ""}
+              </div>
+              <pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:12.5px;line-height:1.6;color:#e6ecf8;">${esc(m.text)}</pre>
+            </div>
+          `;
+        }).join("")
+      : `<div style="padding:24px;text-align:center;color:#9aa7c2;font-size:13px;">该会话暂未写入对话正文（可能刚创建或已被清理）。</div>`;
+
+    dlg.innerHTML = `
+      <div style="display:flex;flex-direction:column;max-height:84vh;">
+        <div style="display:flex;align-items:center;gap:8px;padding:13px 16px;border-bottom:1px solid rgba(255,255,255,0.08);background:#181d2c;flex-wrap:wrap;">
+          <strong style="font-size:14.5px;color:#f6f8fc;">💬 ${esc(title)}</strong>
+          ${runningBadge}
+          <span style="flex:1;"></span>
+          <button class="runs-btn" onclick="sqCopyText('${esc(id)}', this, { okLabel: '✓ 已复制', okToast: '已复制完整会话 ID' })">📋 复制 ID</button>
+          <button class="runs-btn" onclick="sqOpenConversationPreview('${esc(id)}')">↻ 刷新</button>
+          <button class="runs-btn primary" onclick="document.getElementById('sqConvPreviewModal').close()">关闭</button>
+        </div>
+        <div style="padding:8px 16px;background:rgba(250,204,21,0.07);border-bottom:1px solid rgba(250,204,21,0.18);font-size:12px;color:#cbd5e1;line-height:1.5;">
+          ${esc(tipText)}
+        </div>
+        <div id="sqConvPreviewBody" style="padding:14px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;">
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+    const box = document.getElementById("sqConvPreviewBody");
+    if (box) box.scrollTop = box.scrollHeight;
+  } catch (err) {
+    dlg.innerHTML = `
+      <div style="padding:20px;">
+        <div style="margin-bottom:12px;color:#fca5a5;">读取会话失败：${esc(err?.message || err)}</div>
+        <button class="runs-btn primary" onclick="document.getElementById('sqConvPreviewModal').close()">关闭</button>
+      </div>
+    `;
+  }
+};
+
 window.sqJumpConversation = async function sqJumpConversation(conversationId, btn = null, fbKey = "") {
   const id = String(conversationId || "").trim();
   if (!id) {
@@ -1228,6 +1325,15 @@ window.sqJumpConversation = async function sqJumpConversation(conversationId, bt
     return false;
   }
   const key = fbKey || btn?.dataset?.fbKey || "";
+  const isGlobalMcpEmbed = new URLSearchParams(location.search).get("embed") === "global";
+
+  // 左侧全页 MCP App 宿主不支持 toggle-conversation，直接打开内置会话预览弹窗并复制 ID，绝不弹假跳转提示
+  if (isGlobalMcpEmbed) {
+    window.sqOpenConversationPreview(id);
+    if (btn || key) window.sqFlashBtn(key || btn, { state: "ok", label: "✓ 已打开预览", ms: 1600, fbKey: key });
+    return true;
+  }
+
   try {
     if (window.sidecar?.ui && typeof window.sidecar.ui.toggleConversation === "function") {
       window.sidecar.ui.toggleConversation(id);
@@ -1242,10 +1348,11 @@ window.sqJumpConversation = async function sqJumpConversation(conversationId, bt
       return true;
     }
   } catch {}
+  window.sqOpenConversationPreview(id);
   await window.sqCopyText(id, btn, {
     fbKey: key,
-    okLabel: "✓ 已复制 ID",
-    okToast: `独立浏览器无法直接切会话，已复制完整会话 ID #${id.slice(0, 8)}，请在 Antigravity 内点击跳转~`
+    okLabel: "✓ 已预览并复制",
+    okToast: `已打开会话预览并复制 ID #${id.slice(0, 8)}~`
   });
   return false;
 };
@@ -1341,7 +1448,14 @@ function renderAll() {
   document.getElementById("inOwnerQQ").value = n.ownerQQ || "";
   document.getElementById("inHttpUrl").value = n.httpUrl || "http://127.0.0.1:3000";
   document.getElementById("inSnowDir").value = n.snowlumaHomeDir || "";
-  document.getElementById("notifyLastStatus").textContent = n.lastStatus ? ("最近推送状态：" + n.lastStatus) : "";
+  const chkGrp = document.getElementById("chkGroupReportEnabled");
+  if (chkGrp) chkGrp.checked = Boolean(n.groupReportEnabled);
+  const inGrp = document.getElementById("inReportGroupIds");
+  if (inGrp) inGrp.value = Array.isArray(n.groupIds) ? n.groupIds.join(", ") : "";
+  document.getElementById("notifyLastStatus").textContent = n.lastStatus ? ("个人私聊最近推送：" + n.lastStatus) : "";
+  const grpStatusEl = document.getElementById("notifyGroupLastStatus");
+  if (grpStatusEl) grpStatusEl.textContent = n.lastGroupStatus ? ("QQ 群最近推送：" + n.lastGroupStatus) : "";
+  if (typeof window.renderSnowGroupChips === "function") window.renderSnowGroupChips();
 
   renderAgySettingsCard();
 
@@ -1795,7 +1909,7 @@ window.removeCustomGamePage = async (id, name) => {
   } catch (e) { toast(e.message); }
 };
 
-// ==================== 委托看板 / QQ 与设置交互 ====================
+// ==================== 委托看板 / QQ 交互 ====================
 async function savePipelineFlags() {
   const pipe = STATE.pipeline;
   pipe.continueOnError = document.getElementById("chkContinueErr").checked;
@@ -2040,10 +2154,63 @@ document.getElementById("btnProbeSnow").onclick = async function () {
     }
   );
 };
+let SNOW_GROUPS_CACHE = [];
+
+function getDraftGroupIdSet() {
+  const raw = document.getElementById("inReportGroupIds")?.value || "";
+  return new Set(raw.split(/[\s,，;；\r\n]+/).map((x) => x.trim()).filter((x) => /^\d{5,13}$/.test(x)));
+}
+
+window.renderSnowGroupChips = function renderSnowGroupChips() {
+  const wrap = document.getElementById("snowGroupChips");
+  if (!wrap) return;
+  if (!SNOW_GROUPS_CACHE.length) {
+    wrap.style.display = "none";
+    wrap.innerHTML = "";
+    return;
+  }
+  const picked = getDraftGroupIdSet();
+  wrap.style.display = "flex";
+  wrap.innerHTML = SNOW_GROUPS_CACHE.map((g) => {
+    const on = picked.has(g.groupId);
+    return `<button type="button" class="chip-btn ${on ? "active" : ""}" onclick="toggleSnowGroupId('${esc(g.groupId)}')" title="群号：${esc(g.groupId)}${g.memberCount ? ` · ${g.memberCount}人` : ""}">${esc(g.groupName)} (${esc(g.groupId)})</button>`;
+  }).join("");
+};
+
+window.toggleSnowGroupId = (gid) => {
+  const inp = document.getElementById("inReportGroupIds");
+  if (!inp) return;
+  const set = getDraftGroupIdSet();
+  if (set.has(gid)) set.delete(gid);
+  else set.add(gid);
+  inp.value = Array.from(set).join(", ");
+  window.renderSnowGroupChips();
+};
+
+const btnFetchGroups = document.getElementById("btnFetchSnowGroups");
+if (btnFetchGroups) {
+  btnFetchGroups.onclick = async function () {
+    await window.sqWithBtn(
+      this,
+      { busyLabel: "读取中...", okLabel: "✓ 已拉取", errPrefix: "读取群列表失败" },
+      async () => {
+        const r = await api("/api/notify/groups");
+        if (!r.ok) {
+          toast(r.error || "读取群列表失败", "warn");
+          return false;
+        }
+        SNOW_GROUPS_CACHE = Array.isArray(r.groups) ? r.groups : [];
+        window.renderSnowGroupChips();
+        return { __okToast: `已读取 ${SNOW_GROUPS_CACHE.length} 个已加 QQ 群，点选即可填入~` };
+      }
+    );
+  };
+}
+
 document.getElementById("btnSaveNotify").onclick = async function () {
   await window.sqWithBtn(
     this,
-    { busyLabel: "保存中...", okLabel: "✓ 已保存", okToast: "SnowLuma 播报设置已保存", errPrefix: "保存失败" },
+    { busyLabel: "保存中...", okLabel: "✓ 已保存", okToast: "SnowLuma 播报与群设置已保存", errPrefix: "保存失败" },
     async () => {
       const r = await api("/api/notify/save", {
         method: "POST",
@@ -2051,7 +2218,9 @@ document.getElementById("btnSaveNotify").onclick = async function () {
           enabled: document.getElementById("chkNotifyEnabled").checked,
           ownerQQ: document.getElementById("inOwnerQQ").value,
           httpUrl: document.getElementById("inHttpUrl").value,
-          snowlumaHomeDir: document.getElementById("inSnowDir").value
+          snowlumaHomeDir: document.getElementById("inSnowDir").value,
+          groupReportEnabled: Boolean(document.getElementById("chkGroupReportEnabled")?.checked),
+          groupIds: document.getElementById("inReportGroupIds")?.value || ""
         })
       });
       STATE.notify = r.notify;
@@ -2062,7 +2231,7 @@ document.getElementById("btnSaveNotify").onclick = async function () {
 document.getElementById("btnTestNotify").onclick = async function () {
   await window.sqWithBtn(
     this,
-    { busyLabel: "发送中...", okLabel: "✓ 已发往 QQ", okToast: "测试消息已发往 QQ！", errPrefix: "发送失败" },
+    { busyLabel: "发送中...", okLabel: "✓ 已发往 QQ", okToast: "测试消息已发往个人 QQ！", errPrefix: "发送失败" },
     async () => {
       const r = await api("/api/notify/test", { method: "POST", body: JSON.stringify({}) });
       STATE.notify = r.notify;
@@ -2070,6 +2239,29 @@ document.getElementById("btnTestNotify").onclick = async function () {
     }
   );
 };
+const btnTestGroup = document.getElementById("btnTestGroupNotify");
+if (btnTestGroup) {
+  btnTestGroup.onclick = async function () {
+    await window.sqWithBtn(
+      this,
+      { busyLabel: "群发测试中...", okLabel: "✓ 已发往群", errPrefix: "群测试失败" },
+      async () => {
+        const rawGids = document.getElementById("inReportGroupIds")?.value || "";
+        const r = await api("/api/notify/test-group", {
+          method: "POST",
+          body: JSON.stringify({ groupIds: rawGids })
+        });
+        STATE.notify = r.notify;
+        renderAll();
+        if (!r.ok) {
+          toast(r.result?.error || "发送测试消息到群失败", "warn");
+          return false;
+        }
+        return { __okToast: `测试消息已发往 ${r.result?.sentCount || 1} 个 QQ 群！` };
+      }
+    );
+  };
+}
 const inAgentNameEl = document.getElementById("inAgentName");
 if (inAgentNameEl) {
   inAgentNameEl.addEventListener("input", () => {

@@ -162,6 +162,8 @@ function renderScriptsLibraryHtml(games, runner, activeIds) {
             ? `<span class="r-badge ok">可更新</span>`
             : g.lastRunStatus === "partial"
               ? `<span class="r-badge warn">部分完成</span>`
+            : g.lastRunStatus === "skipped"
+              ? `<span class="r-badge">已跳过</span>`
             : g.lastRunStatus === "failed" || g.lastRunStatus === "timeout"
               ? `<span class="r-badge err">上次异常</span>`
               : ""}
@@ -195,7 +197,7 @@ function renderScriptsLibraryHtml(games, runner, activeIds) {
                 <span class="report-field-title">目录路径</span>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <input type="text" id="importLocalDir" class="report-input" value="${esc(STUDIO_UI.importDir)}"
-                         placeholder="例如 C:\\Games\\MyScript" spellcheck="false" ${STUDIO_UI.importBusy ? "disabled" : ""}
+                         placeholder="例如 C:\\Games\\MAA" spellcheck="false" ${STUDIO_UI.importBusy ? "disabled" : ""}
                          oninput="STUDIO_UI.importDir=this.value"
                          onkeydown="if(event.key==='Enter'){event.preventDefault();submitImportLocalProject();}" />
                   <button type="button" class="runs-btn" style="white-space:nowrap;height:36px;" ${STUDIO_UI.importBusy ? "disabled" : ""} onclick="pickLocalProjectFolder()">选择文件夹…</button>
@@ -509,6 +511,7 @@ function renderPlansViewHtml(games, runner, activeIds) {
           <strong>${esc(st.name || "阶段 " + (idx + 1))}</strong>
           <span class="r-badge ${isParallel ? "live" : ""}">${isParallel ? `并行 ${st.gameIds.length} 项` : "串行"}</span>
           <span class="runs-spacer"></span>
+          <button class="runs-btn primary" ${runner.running || !check.ok ? "disabled" : ""} data-fb-key="plan-run-from-${idx}" onclick="runCurrentPlanFromStage(${idx}, this)" title="从阶段 ${idx + 1} 开始依次执行后续全部阶段">▶ 从此开始</button>
           <button class="runs-btn" ${idx === 0 ? "disabled" : ""} onclick="movePlanStage(${idx}, -1)" title="阶段上移">↑</button>
           <button class="runs-btn" ${idx === draft.stages.length - 1 ? "disabled" : ""} onclick="movePlanStage(${idx}, 1)" title="阶段下移">↓</button>
           ${idx > 0 ? `<button class="runs-btn" onclick="mergePlanStageUp(${idx})" title="合并进上一阶段并行执行">⇪ 并入上阶段</button>` : ""}
@@ -1085,6 +1088,28 @@ window.deleteCurrentPlan = async (btn) => {
       STUDIO_UI.planDraft = null;
       STUDIO_UI.planDirty = false;
       renderAll();
+    }
+  );
+};
+
+window.runCurrentPlanFromStage = async (startStageIndex, btn) => {
+  const d = getActivePlanDraft();
+  if (!d) return;
+  const idx = Math.max(0, Math.floor(Number(startStageIndex) || 0));
+  const fbKey = `plan-run-from-${idx}`;
+  await window.sqWithBtn(
+    btn || fbKey,
+    { fbKey, busyLabel: "启动中...", okLabel: "✓ 已启动", errPrefix: "启动失败" },
+    async () => {
+      if (STUDIO_UI.planDirty) await saveCurrentPlan();
+      const r = await api("/api/plans/run", {
+        method: "POST",
+        body: JSON.stringify({ id: STUDIO_UI.selectedPlanId || d.id, startStageIndex: idx })
+      });
+      STATE.runner = r.runner;
+      if (r.plans) STATE.plans = r.plans;
+      renderAll();
+      return { __okToast: `已从「阶段 ${idx + 1}」开始启动方案「${d.name}」！` };
     }
   );
 };

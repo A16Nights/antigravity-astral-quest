@@ -1,6 +1,6 @@
 ---
 name: sweetquest
-description: 星辉委托板（AstralQuest）— 纯原生 Antigravity 多游戏日常管家。用于管理二游脚本清单、检测 GitHub Release 更新、编排与执行日常流水线、查看二游活动日历倒计时、以及通过本机 SnowLuma 向 QQ 发送完工或异常播报。
+description: 星辉委托板（AstralQuest）— 纯原生 Antigravity 多游戏日常管家。用于管理二游脚本清单、检测 GitHub Release 更新、编排与执行日常流水线、查看二游活动日历倒计时、以及通过本机 SnowLuma 向个人 QQ 或 QQ 群发送完工、异常或每日活动日报播报。
 ---
 
 # 星辉委托板（AstralQuest）

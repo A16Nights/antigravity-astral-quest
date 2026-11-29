@@ -1,6 +1,7 @@
-// ==================== 每日活动日报页（1:1 还原原版 ReportPage.tsx + 下拉时间 + 1天紧急红标 + 独立总结模型） ====================
+// ==================== 每日活动日报页（支持「个人私聊日报」与「QQ 群日报」独立内容、时间与定时调度） ====================
 
 const REPORT_UI = {
+  channel: "personal", // personal | group
   busy: false,
   sentBanner: ""
 };
@@ -60,7 +61,7 @@ function buildReportModelOptions(curModel) {
   return opts;
 }
 
-function renderReportPreviewHtml(title, text) {
+function renderReportPreviewHtml(title, text, customHeader = "") {
   const lines = String(text || "").split("\n");
   const formatted = lines.map((line) => {
     if (line.startsWith("【🔴")) {
@@ -77,38 +78,73 @@ function renderReportPreviewHtml(title, text) {
     }
     return esc(line);
   }).join("\n");
-  return `<span class="rp-title">${esc(title)}</span>${formatted}`;
+  const headerLine = customHeader ? `<span class="rp-warn" style="display:block;margin-bottom:4px;">${esc(customHeader)}</span>` : "";
+  return `${headerLine}<span class="rp-title">${esc(title)}</span>${formatted}`;
 }
+
+window.switchReportChannel = (ch) => {
+  REPORT_UI.channel = ch === "group" ? "group" : "personal";
+  REPORT_UI.sentBanner = "";
+  renderReportPage();
+};
 
 window.renderReportPage = function renderReportPage() {
   const root = document.getElementById("panel-report");
   if (!root || !STATE) return;
 
+  const prevScroll = root.querySelector(".report-body")?.scrollTop || 0;
   const ov = STATE.report || {
-    settings: { enabled: false, ai: false, aiModel: "", oneDayAlert: true, at: "09:00", soonDays: 3, games: [] },
+    settings: {
+      enabled: false,
+      ai: false,
+      aiModel: "",
+      oneDayAlert: true,
+      at: "09:00",
+      soonDays: 3,
+      games: [],
+      group: { enabled: false, ai: false, aiModel: "", oneDayAlert: true, at: "12:00", soonDays: 3, games: [] }
+    },
     preview: { title: "今日活动日报", text: "", urgentCount: 0, criticalCount: 0 },
+    groupPreview: { title: "今日二游活动群日报", text: "", urgentCount: 0, criticalCount: 0 },
     next: 0,
+    groupNext: 0,
     lastSentAt: 0,
     lastResult: "",
-    lastText: ""
+    lastText: "",
+    groupLastSentAt: 0,
+    groupLastResult: "",
+    groupLastText: ""
   };
-  const s = ov.settings || {};
-  const preview = ov.preview || { title: "今日活动日报", text: "", urgentCount: 0, criticalCount: 0 };
+
+  const fullSettings = ov.settings || {};
+  const personalCfg = fullSettings;
+  const groupCfg = fullSettings.group || { enabled: false, at: "12:00", soonDays: 3, oneDayAlert: true, games: [], includeTodo: false, ignorePersonalDone: true };
+  const isGroup = REPORT_UI.channel === "group";
+  const s = isGroup ? groupCfg : personalCfg;
+  const preview = isGroup
+    ? (ov.groupPreview || { title: "今日二游活动群日报", text: "", urgentCount: 0, criticalCount: 0 })
+    : (ov.preview || { title: "今日活动日报", text: "", urgentCount: 0, criticalCount: 0 });
+  const nextTs = isGroup ? (ov.groupNext || 0) : (ov.next || 0);
+  const lastSentAt = isGroup ? (ov.groupLastSentAt || 0) : (ov.lastSentAt || 0);
+  const lastResult = isGroup ? (ov.groupLastResult || "") : (ov.lastResult || "");
+  const lastText = isGroup ? (ov.groupLastText || "") : (ov.lastText || "");
+
   const games = STATE.calendar?.games || [];
   const selectedSet = new Set(s.games || []);
-  const [curHour, curMin] = String(s.at || "09:00").split(":");
+  const [curHour, curMin] = String(s.at || (isGroup ? "12:00" : "09:00")).split(":");
 
-  // 更新顶栏角标（优先显示 1 天内红色紧急数）
+  // 更新顶栏角标（优先显示个人 1 天内红色紧急数）
+  const pPreview = ov.preview || { urgentCount: 0, criticalCount: 0 };
   const cntEl = document.getElementById("cntReport");
   if (cntEl) {
-    if (s.oneDayAlert !== false && preview.criticalCount > 0) {
-      cntEl.textContent = `1天内 ${preview.criticalCount}`;
+    if (personalCfg.oneDayAlert !== false && pPreview.criticalCount > 0) {
+      cntEl.textContent = `1天内 ${pPreview.criticalCount}`;
       cntEl.className = "pill pill-danger";
-    } else if (preview.urgentCount > 0) {
-      cntEl.textContent = `快结束 ${preview.urgentCount}`;
+    } else if (pPreview.urgentCount > 0) {
+      cntEl.textContent = `快结束 ${pPreview.urgentCount}`;
       cntEl.className = "pill pill-pink";
-    } else if (s.enabled) {
-      cntEl.textContent = s.at || "09:00";
+    } else if (personalCfg.enabled || groupCfg.enabled) {
+      cntEl.textContent = personalCfg.enabled ? (personalCfg.at || "09:00") : `群 ${groupCfg.at || "12:00"}`;
       cntEl.className = "pill pill-mint";
     } else {
       cntEl.textContent = "未开启";
@@ -116,14 +152,29 @@ window.renderReportPage = function renderReportPage() {
     }
   }
 
-  const lastSentStr = ov.lastSentAt ? `上次：${fmtRelativeZh(ov.lastSentAt)}。` : "还没发过。";
-  const lastResStr = ov.lastResult ? ` ${ov.lastResult}。` : "";
-  const nextStr = s.enabled && ov.next
-    ? ` 下一次：${new Date(ov.next).toLocaleString("zh-CN", { hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}。`
+  const lastSentStr = lastSentAt ? `上次：${fmtRelativeZh(lastSentAt)}。` : "还没发过。";
+  const lastResStr = lastResult ? ` ${lastResult}。` : "";
+  const nextStr = s.enabled && nextTs
+    ? ` 下一次：${new Date(nextTs).toLocaleString("zh-CN", { hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}。`
     : "";
 
   const notifyOn = Boolean(STATE.notify?.enabled);
+  const groupNotifyOn = Boolean(STATE.notify?.groupReportEnabled);
+  const groupIds = Array.isArray(STATE.notify?.groupIds) ? STATE.notify.groupIds : [];
   const modelOpts = buildReportModelOptions(s.aiModel || "");
+  const selPrefix = isGroup ? "reportGroup" : "report";
+  const chArg = isGroup ? "'group'" : "'personal'";
+
+  const groupGuardHint = isGroup && (!groupNotifyOn || groupIds.length === 0)
+    ? `
+      <div class="runs-notice-info" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-color:rgba(250,204,21,0.4);background:rgba(250,204,21,0.08);">
+        <span>⚠ ${!groupNotifyOn ? "尚未开启「对 QQ 群发送日报」总开关" : "尚未填写接收群日报的 QQ 群号"}，开启并填写群号后才会实际推送到群里。</span>
+        <button class="runs-btn primary" style="padding:3px 10px;font-size:12px;" onclick="switchTab('notify')">前往 QQ 与设置配置 →</button>
+      </div>
+    `
+    : (isGroup
+      ? `<div class="mon-hint">当前已启用对群发日报，目标群（${groupIds.length} 个）：<code>${esc(groupIds.join(", "))}</code> <button class="runs-link-btn" onclick="switchTab('notify')">修改群号 →</button></div>`
+      : "");
 
   root.innerHTML = `
     <div class="report-page">
@@ -135,66 +186,63 @@ window.renderReportPage = function renderReportPage() {
         </div>
         <div class="runs-header-actions">
           <button class="runs-btn" data-fb-key="report-refresh" onclick="refreshReportPreview(this)" ${REPORT_UI.busy ? "disabled" : ""}>↻ 刷新预览</button>
-          <button class="runs-btn" onclick="switchTab('notify')">🔔 QQ 播报设置${notifyOn ? "（已开启）" : "（未开启）"}</button>
+          <button class="runs-btn" onclick="switchTab('notify')">🔔 QQ 播报设置${notifyOn || groupNotifyOn ? "（已开启）" : "（未开启）"}</button>
         </div>
       </header>
 
       <div class="report-body">
         <div class="report-inner">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button class="runs-btn ${!isGroup ? "primary" : ""}" style="padding:7px 14px;" onclick="switchReportChannel('personal')">
+              👤 个人私聊日报
+              <span class="r-badge ${personalCfg.enabled ? "ok" : ""}" style="margin-left:6px;">${personalCfg.enabled ? esc(personalCfg.at || "09:00") : "未定时"}</span>
+            </button>
+            <button class="runs-btn ${isGroup ? "primary" : ""}" style="padding:7px 14px;" onclick="switchReportChannel('group')">
+              👥 QQ 群日报
+              <span class="r-badge ${groupNotifyOn && groupCfg.enabled ? "ok" : groupNotifyOn ? "warn" : ""}" style="margin-left:6px;">${!groupNotifyOn ? "未启群发" : groupCfg.enabled ? esc(groupCfg.at || "12:00") : "未定时"}</span>
+            </button>
+            <span class="mon-hint" style="margin-left:4px;">个人与群的发送时间、游戏范围、内容模块与 AI 润色均完全独立配置~</span>
+          </div>
+
           <section class="runs-card">
             <div class="runs-card-head">
               <div>
-                <h3>每日日报</h3>
-                <p class="runs-card-sub">每天先自动刷新一遍 SRA 数据站，再把各游戏的限时活动、商店剩余天数和未勾待办整理后直接发到你 QQ。</p>
+                <h3>${isGroup ? "👥 QQ 群每日日报设置" : "👤 个人私聊每日日报设置"}</h3>
+                <p class="runs-card-sub">${isGroup
+                  ? "可单独定制发给 QQ 群的活动内容、游戏清单与每日播报时间（默认隐藏私人待办进度，且不因你已打勾而隐藏群友的活动）。"
+                  : "每天自动刷新一遍活动数据，把各游戏的限时活动、商店剩余天数和个人未勾待办整理后直接发到你的个人 QQ。"}</p>
               </div>
-              <span class="r-badge ${s.enabled ? "ok" : ""}">${s.enabled ? "已开启" : "未开启"}</span>
+              <span class="r-badge ${s.enabled ? "ok" : ""}">${s.enabled ? "定时已开启" : "未开启定时"}</span>
             </div>
+
+            ${groupGuardHint}
 
             <label class="mon-check">
               <input type="checkbox" ${s.enabled ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
-                     onchange="saveReportPatch({ enabled: this.checked })" />
-              <span>每天定时发送</span>
+                     onchange="saveReportChannelPatch(${chArg}, { enabled: this.checked })" />
+              <span>每天定时发送到${isGroup ? "已配置的 QQ 群" : "个人 QQ"}</span>
             </label>
 
             <label class="mon-check">
               <input type="checkbox" ${s.oneDayAlert !== false ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
-                     onchange="saveReportPatch({ oneDayAlert: this.checked })" />
-              <span>开启「剩余 1 天紧急通知」<span class="mon-hint">（在「快结束」基础上，剩余 ≤ 1 天的活动正文红色高亮并置顶紧急提醒）</span></span>
+                     onchange="saveReportChannelPatch(${chArg}, { oneDayAlert: this.checked })" />
+              <span>开启「剩余 1 天紧急通知」<span class="mon-hint">（剩余 ≤ 1 天的活动红色高亮并置顶紧急提醒）</span></span>
             </label>
-
-            <div class="report-sub-box">
-              <label class="mon-check">
-                <input type="checkbox" ${s.ai ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
-                       onchange="saveReportPatch({ ai: this.checked })" />
-                <span>用${esc(window.getAgentName())}总结，只说近期的事（刚开始、快结束、即将开始）；不可用时自动发下面的免费完整列表</span>
-              </label>
-              <div class="report-field" style="max-width:440px;">
-                <span class="report-field-title">${esc(window.getAgentName())}总结专用模型${s.ai ? "" : "（勾选上方后生效）"}</span>
-                ${typeof window.renderSqSelectHtml === "function"
-                  ? window.renderSqSelectHtml("reportAiModel", {
-                      value: s.aiModel || "",
-                      options: modelOpts,
-                      searchable: true,
-                      searchPlaceholder: "搜索日报总结用的具体模型..."
-                    })
-                  : ""}
-              </div>
-            </div>
 
             <div class="report-field-row">
               <div class="report-field">
-                <span class="report-field-title">发送时间（下拉选择）</span>
+                <span class="report-field-title">${isGroup ? "群日报" : "个人日报"}发送时间（独立定时）</span>
                 <div class="report-time-pair">
                   ${typeof window.renderSqSelectHtml === "function"
-                    ? window.renderSqSelectHtml("reportHour", {
-                        value: curHour || "09",
+                    ? window.renderSqSelectHtml(`${selPrefix}Hour`, {
+                        value: curHour || (isGroup ? "12" : "09"),
                         options: HOUR_OPTIONS,
                         searchable: false
                       })
                     : ""}
                   <span class="report-time-sep">:</span>
                   ${typeof window.renderSqSelectHtml === "function"
-                    ? window.renderSqSelectHtml("reportMin", {
+                    ? window.renderSqSelectHtml(`${selPrefix}Min`, {
                         value: curMin || "00",
                         options: MINUTE_OPTIONS,
                         searchable: true,
@@ -211,59 +259,115 @@ window.renderReportPage = function renderReportPage() {
                     ? SOON_DAYS_OPTIONS
                     : [...SOON_DAYS_OPTIONS, { value: curDays, label: `${curDays} 天内` }];
                   return typeof window.renderSqSelectHtml === "function"
-                    ? window.renderSqSelectHtml("reportSoonDays", { value: curDays, options: opts, searchable: false })
+                    ? window.renderSqSelectHtml(`${selPrefix}SoonDays`, { value: curDays, options: opts, searchable: false })
                     : "";
                 })()}
               </div>
             </div>
 
+            <div class="report-sub-box">
+              <div class="report-field-title" style="margin-bottom:4px;">📋 ${isGroup ? "群日报" : "个人日报"}包含的内容模块</div>
+              <label class="mon-check">
+                <input type="checkbox" ${s.includeNormal !== false ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
+                       onchange="saveReportChannelPatch(${chArg}, { includeNormal: this.checked })" />
+                <span>包含进行中的常规活动<span class="mon-hint">（取消勾选则只播报「快结束 / 1天紧急 / 即将开始」的精简提醒）</span></span>
+              </label>
+              <label class="mon-check">
+                <input type="checkbox" ${s.includeUpcoming !== false ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
+                       onchange="saveReportChannelPatch(${chArg}, { includeUpcoming: this.checked })" />
+                <span>包含即将开始的活动（14 天内开启）</span>
+              </label>
+              <label class="mon-check">
+                <input type="checkbox" ${s.includeLongTerm !== false ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
+                       onchange="saveReportChannelPatch(${chArg}, { includeLongTerm: this.checked })" />
+                <span>包含长期活动汇总（剩余 45 天以上）</span>
+              </label>
+              <label class="mon-check">
+                <input type="checkbox" ${s.includeTodo ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
+                       onchange="saveReportChannelPatch(${chArg}, { includeTodo: this.checked })" />
+                <span>附带个人待办进度 <code>[待办 x/y]</code><span class="mon-hint">（个人默认开，群日报建议关闭以防暴露私人进度）</span></span>
+              </label>
+              <label class="mon-check">
+                <input type="checkbox" ${s.ignorePersonalDone ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
+                       onchange="saveReportChannelPatch(${chArg}, { ignorePersonalDone: this.checked })" />
+                <span>不隐藏我已打勾完成的活动<span class="mon-hint">（群日报默认开启，避免你做完活动后群友看不到提醒）</span></span>
+              </label>
+              <div class="report-field" style="max-width:520px;margin-top:4px;">
+                <span class="report-field-title">自定义开场白 / 抬头（可选，留空不加）</span>
+                <input type="text" class="report-input" value="${esc(s.customHeader || "")}" maxlength="160"
+                       placeholder="${isGroup ? "例如：各位早安，今日二游活动速报来啦~" : "例如：今天的活动提醒来啦~"}"
+                       onchange="saveReportChannelPatch(${chArg}, { customHeader: this.value })" />
+              </div>
+            </div>
+
+            <div class="report-sub-box">
+              <label class="mon-check">
+                <input type="checkbox" ${s.ai ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
+                       onchange="saveReportChannelPatch(${chArg}, { ai: this.checked })" />
+                <span>用${esc(window.getAgentName())}总结，只说近期的事（刚开始、快结束、即将开始）；不可用时自动发下面的免费完整列表</span>
+              </label>
+              <div class="report-field" style="max-width:440px;">
+                <span class="report-field-title">${esc(window.getAgentName())}总结专用模型${s.ai ? "" : "（勾选上方后生效）"}</span>
+                ${typeof window.renderSqSelectHtml === "function"
+                  ? window.renderSqSelectHtml(`${selPrefix}AiModel`, {
+                      value: s.aiModel || "",
+                      options: modelOpts,
+                      searchable: true,
+                      searchPlaceholder: "搜索日报总结用的具体模型..."
+                    })
+                  : ""}
+              </div>
+            </div>
+
             <div>
-              <div class="report-field-title" style="margin-bottom:7px;">包括的游戏（都不选就是全部）</div>
+              <div class="report-field-title" style="margin-bottom:7px;">${isGroup ? "发到群里的游戏" : "个人日报包括的游戏"}（都不选就是全部）</div>
               <div class="chip-row">
                 ${games.map((g) => {
                   const on = selectedSet.has(g.id);
-                  return `<button type="button" class="chip-btn ${on ? "active" : ""}" ${REPORT_UI.busy ? "disabled" : ""} onclick="toggleReportGame('${esc(g.id)}')">${esc(g.name)}</button>`;
+                  return `<button type="button" class="chip-btn ${on ? "active" : ""}" ${REPORT_UI.busy ? "disabled" : ""} onclick="toggleReportGame('${esc(g.id)}', ${chArg})">${esc(g.name)}</button>`;
                 }).join("")}
               </div>
             </div>
 
             <div class="mon-hint">
               ${esc(lastSentStr + lastResStr + nextStr)}
-              <button class="runs-link-btn" style="margin-left:6px;" onclick="switchTab('notify')">QQ 播报连接 →</button>
+              <button class="runs-link-btn" style="margin-left:6px;" onclick="switchTab('notify')">QQ 播报与群号设置 →</button>
             </div>
           </section>
 
           <section class="runs-card">
             <div class="runs-card-head">
               <div>
-                <h3>今天的日报</h3>
-                <p class="runs-card-sub">${s.ai ? `完整列表（0 Token 本地生成）。发送时交给${esc(window.getAgentName())}挑近期重点总结，不可用时自动发这份。` : "纯本地免费生成，发到你 QQ 的就是这份。"}</p>
+                <h3>${isGroup ? "👥 今日 QQ 群日报预览" : "👤 今日个人日报预览"}</h3>
+                <p class="runs-card-sub">${s.ai ? `完整列表（0 Token 本地生成）。发送时交给${esc(window.getAgentName())}挑近期重点总结，不可用时自动发这份。` : `纯本地免费生成，发到${isGroup ? " QQ 群" : "你个人 QQ "}的就是这份。`}</p>
               </div>
               <div class="runs-key-actions">
                 <button class="runs-btn" data-fb-key="report-copy" onclick="copyReportPreview(this)">📋 复制日报</button>
-                <button class="btn-primary btn-sm" data-fb-key="report-send" ${REPORT_UI.busy ? "disabled" : ""} onclick="sendReportNow(this)">✉ ${REPORT_UI.busy ? "发送中..." : "现在发送到 QQ"}</button>
+                <button class="btn-primary btn-sm" data-fb-key="report-send" ${REPORT_UI.busy ? "disabled" : ""} onclick="sendReportNow(this, ${chArg})">✉ ${REPORT_UI.busy ? "发送中..." : (isGroup ? "现在发送到 QQ 群" : "现在发送到个人 QQ")}</button>
               </div>
             </div>
             ${REPORT_UI.sentBanner ? `<div class="runs-notice-info">${esc(REPORT_UI.sentBanner)}</div>` : ""}
-            <div class="report-preview">${renderReportPreviewHtml(preview.title, preview.text)}</div>
+            <div class="report-preview">${renderReportPreviewHtml(preview.title, preview.text, preview.customHeader || "")}</div>
           </section>
 
-          ${ov.lastText ? `
+          ${lastText ? `
             <section class="runs-card">
               <div class="runs-card-head">
                 <div>
-                  <h3>上次发出的</h3>
-                  ${ov.lastSentAt ? `<p class="runs-card-sub">${esc(fmtRelativeZh(ov.lastSentAt))}</p>` : ""}
+                  <h3>上次发出的（${isGroup ? "QQ 群" : "个人私聊"}）</h3>
+                  ${lastSentAt ? `<p class="runs-card-sub">${esc(fmtRelativeZh(lastSentAt))}</p>` : ""}
                 </div>
                 <button class="runs-btn" data-fb-key="report-copy-last" onclick="copyLastSentReport(this)">📋 复制上次日报</button>
               </div>
-              <div class="report-preview">${esc(ov.lastText)}</div>
+              <div class="report-preview">${esc(lastText)}</div>
             </section>
           ` : ""}
         </div>
       </div>
     </div>
   `;
+  const nextBody = root.querySelector(".report-body");
+  if (nextBody && prevScroll > 0) nextBody.scrollTop = prevScroll;
   if (typeof window.sqApplyBtnFeedback === "function") window.sqApplyBtnFeedback();
 };
 
@@ -282,10 +386,19 @@ window.saveReportPatch = async (patch) => {
   }
 };
 
-window.toggleReportGame = async (gid) => {
-  const cur = [...(STATE?.report?.settings?.games || [])];
+window.saveReportChannelPatch = async (channel, patch) => {
+  if (channel === "group") {
+    return window.saveReportPatch({ group: patch });
+  }
+  return window.saveReportPatch(patch);
+};
+
+window.toggleReportGame = async (gid, channel = "personal") => {
+  const cur = channel === "group"
+    ? [...(STATE?.report?.settings?.group?.games || [])]
+    : [...(STATE?.report?.settings?.games || [])];
   const next = cur.includes(gid) ? cur.filter((x) => x !== gid) : [...cur, gid];
-  await saveReportPatch({ games: next });
+  await window.saveReportChannelPatch(channel, { games: next });
 };
 
 window.refreshReportPreview = async (btn) => {
@@ -301,17 +414,19 @@ window.refreshReportPreview = async (btn) => {
 };
 
 window.copyReportPreview = async (btn) => {
-  const pv = STATE?.report?.preview || {};
+  const isGroup = REPORT_UI.channel === "group";
+  const pv = isGroup ? (STATE?.report?.groupPreview || {}) : (STATE?.report?.preview || {});
   const full = pv.fullMessage || (pv.title || pv.text ? `${pv.title || "今日活动日报"}\n\n${pv.text || ""}`.trim() : "");
   await window.sqCopyText(full, btn, {
     fbKey: "report-copy",
     okLabel: "✓ 已复制日报",
-    okToast: "已复制完整日报到剪贴板~"
+    okToast: `已复制${isGroup ? "群" : "个人"}完整日报到剪贴板~`
   });
 };
 
 window.copyLastSentReport = async (btn) => {
-  const txt = STATE?.report?.lastText || "";
+  const isGroup = REPORT_UI.channel === "group";
+  const txt = isGroup ? (STATE?.report?.groupLastText || "") : (STATE?.report?.lastText || "");
   await window.sqCopyText(txt, btn, {
     fbKey: "report-copy-last",
     okLabel: "✓ 已复制",
@@ -319,13 +434,17 @@ window.copyLastSentReport = async (btn) => {
   });
 };
 
-window.sendReportNow = async (btn) => {
+window.sendReportNow = async (btn, target = "personal") => {
+  const ch = target === "group" ? "group" : "personal";
   REPORT_UI.busy = true;
   REPORT_UI.sentBanner = "";
   renderReportPage();
   window.sqFlashBtn(btn || "report-send", { state: "busy", label: "发送中...", fbKey: "report-send" });
   try {
-    const r = await api("/api/report/send", { method: "POST", body: JSON.stringify({ refreshFirst: true }) });
+    const r = await api("/api/report/send", {
+      method: "POST",
+      body: JSON.stringify({ refreshFirst: true, target: ch })
+    });
     if (r.overview) STATE.report = r.overview;
     if (r.calendar) STATE.calendar = r.calendar;
     REPORT_UI.sentBanner = r.message || (r.ok ? "日报已发出~" : "发送未成功");

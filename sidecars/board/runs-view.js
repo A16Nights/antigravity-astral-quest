@@ -6,6 +6,7 @@ const RUN_STATE_META = {
   stopping: ["warn", "停止中"],
   succeeded: ["ok", "成功"],
   partial: ["warn", "部分完成"],
+  skipped: ["", "已跳过"],
   failed: ["err", "失败"],
   cancelled: ["", "已停止"]
 };
@@ -36,10 +37,12 @@ function getIvStateLabel(state) {
 const RUNS_UI = {
   selectedId: null,
   showSettings: false,
+  resolvedFilter: "all", // all | solved | ignored
   folds: {
     active: true,
     recent: true,
     openIncidents: true,
+    resolvedIncidents: false,
     runLog: true,
     runIncidents: true
   },
@@ -139,14 +142,25 @@ function renderIncidentRowHtml(inc, ivByIncident, { allowOpenRun = false } = {})
         <button class="runs-btn" data-fb-key="inc-${esc(inc.id)}-ignore" onclick="actIncident('${esc(inc.id)}','ignore',this)">忽略</button>
       </div>
     `
+    : `
+      <div class="runs-key-actions" style="flex-wrap:wrap;">
+        ${inc.screenshot ? `<button class="runs-btn" onclick="toggleIncidentShot('${esc(inc.id)}')">🖼 ${shotOpen ? "收起截图" : "查看截图"}</button>` : ""}
+        <span class="runs-spacer"></span>
+        <button class="runs-btn" data-fb-key="inc-${esc(inc.id)}-reopen" onclick="actIncident('${esc(inc.id)}','reopen',this)" title="从留档重新放回待处理异常">↺ 恢复待处理</button>
+      </div>
+    `;
+
+  const resolvedTagHtml = inc.status === "resolved"
+    ? `<span class="r-badge ${String(inc.resolution || "").includes("忽略") ? "" : "ok"}">${esc(inc.resolution || "已处理")}</span>`
     : "";
 
   return `
     <div class="incident-card ${esc(inc.severity)} ${esc(inc.status)}">
       <div class="incident-head">
         <span class="r-badge ${inc.severity === "error" ? "warn" : ""}">${esc(kindLabel)}</span>
+        ${resolvedTagHtml}
         ${titleHtml}
-        <span class="incident-time">${esc(fmtRelativeZh(inc.createdAt))}</span>
+        <span class="incident-time">${esc(fmtRelativeZh(inc.updatedAt || inc.createdAt))}</span>
       </div>
       <div class="incident-detail">${esc(inc.detail)}</div>
       ${filteredSteps.length ? `
@@ -350,6 +364,12 @@ window.renderRunsPage = function renderRunsPage() {
   const root = document.getElementById("panel-runs");
   if (!root || !STATE) return;
 
+  // 保留重绘前各区域滚动位置，避免展开留档/查看截图/刷新数据时页面跳回最顶部
+  const prevDetailScroll = root.querySelector(".runs-detail")?.scrollTop || 0;
+  const prevListScroll = root.querySelector(".runs-list")?.scrollTop || 0;
+  const prevLogScroll = root.querySelector("#runsLogScrollBox")?.scrollTop || 0;
+  const prevWinScroll = window.scrollY || document.documentElement.scrollTop || 0;
+
   const runs = [...(STATE.runItems || [])].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
   const incidents = [...(STATE.incidents || [])].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const ivByIncident = buildInterventionByIncidentMap();
@@ -357,6 +377,12 @@ window.renderRunsPage = function renderRunsPage() {
   const activeRuns = runs.filter((r) => !r.endedAt);
   const recentRuns = runs.filter((r) => Boolean(r.endedAt)).slice(0, 30);
   const openIncidents = incidents.filter((i) => i.status === "open");
+  const resolvedIncidents = incidents.filter((i) => i.status === "resolved");
+  const filteredResolvedIncidents = resolvedIncidents.filter((i) => {
+    if (RUNS_UI.resolvedFilter === "ignored") return String(i.resolution || "").includes("忽略");
+    if (RUNS_UI.resolvedFilter === "solved") return !String(i.resolution || "").includes("忽略");
+    return true;
+  });
 
   const openByRun = new Map();
   for (const inc of openIncidents) {
@@ -519,14 +545,46 @@ window.renderRunsPage = function renderRunsPage() {
     ? `
       <section class="runs-card">
         <div class="runs-fold ${RUNS_UI.folds.openIncidents ? "" : "is-closed"}">
-          <button class="runs-fold-head" style="padding:0;" onclick="toggleRunsFold('openIncidents')">
-            <span class="runs-fold-caret">▾</span>
-            <h3 style="margin:0;font-size:15px;color:#f6f8fc;">待处理的异常（${openIncidents.length}）</h3>
-          </button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button class="runs-fold-head" style="padding:0;flex:1;" onclick="toggleRunsFold('openIncidents')">
+              <span class="runs-fold-caret">▾</span>
+              <h3 style="margin:0;font-size:15px;color:#f6f8fc;">待处理的异常（${openIncidents.length}）</h3>
+            </button>
+            <button class="runs-btn ok-outline" data-fb-key="inc-resolve-all" onclick="resolveAllIncidents('solved', this)" title="一键把全部待处理异常归档为已解决">✓ 全部已解决</button>
+          </div>
           ${RUNS_UI.folds.openIncidents ? `
-            <p class="mon-hint" style="margin:8px 0 10px;">脚本报错、启动失败或长时间卡住时会记录在这里；开启自动干预后会自动唤醒${esc(window.getAgentName())}协助处理，也可在此一键停止、重试或手动唤醒。</p>
+            <p class="mon-hint" style="margin:8px 0 10px;">脚本报错、启动失败或长时间卡住时会记录在这里；开启自动干预后会自动唤醒${esc(window.getAgentName())}协助处理，点「已解决」或「忽略」后会移入下方留档区。</p>
             <div class="incident-list">
               ${openIncidents.map((inc) => renderIncidentRowHtml(inc, ivByIncident, { allowOpenRun: true })).join("")}
+            </div>
+          ` : ""}
+        </div>
+      </section>
+    `
+    : "";
+
+  const resolvedIncCardHtml = resolvedIncidents.length > 0
+    ? `
+      <section class="runs-card">
+        <div class="runs-fold ${RUNS_UI.folds.resolvedIncidents ? "" : "is-closed"}">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button class="runs-fold-head" style="padding:0;flex:1;" onclick="toggleRunsFold('resolvedIncidents')">
+              <span class="runs-fold-caret">▾</span>
+              <h3 style="margin:0;font-size:14.5px;color:#cbd5e1;">🗂️ 已处理异常留档（${resolvedIncidents.length}）</h3>
+            </button>
+            ${RUNS_UI.folds.resolvedIncidents ? `
+              <div style="display:flex;gap:6px;">
+                <button class="runs-btn ${RUNS_UI.resolvedFilter === "all" ? "primary" : ""}" style="padding:3px 9px;font-size:11.5px;" onclick="setResolvedFilter('all')">全部 (${resolvedIncidents.length})</button>
+                <button class="runs-btn ${RUNS_UI.resolvedFilter === "solved" ? "primary" : ""}" style="padding:3px 9px;font-size:11.5px;" onclick="setResolvedFilter('solved')">已解决</button>
+                <button class="runs-btn ${RUNS_UI.resolvedFilter === "ignored" ? "primary" : ""}" style="padding:3px 9px;font-size:11.5px;" onclick="setResolvedFilter('ignored')">已忽略</button>
+              </div>
+            ` : ""}
+          </div>
+          ${RUNS_UI.folds.resolvedIncidents ? `
+            <div class="incident-list" style="margin-top:10px;">
+              ${filteredResolvedIncidents.length
+                ? filteredResolvedIncidents.slice(0, 40).map((inc) => renderIncidentRowHtml(inc, ivByIncident, { allowOpenRun: true })).join("")
+                : `<div class="mon-hint">该分类下暂无留档记录~</div>`}
             </div>
           ` : ""}
         </div>
@@ -543,7 +601,6 @@ window.renderRunsPage = function renderRunsPage() {
           <h2>运行监控</h2>
         </div>
         <div class="runs-header-actions">
-          <button class="runs-btn" onclick="switchTab('notify')">🔔 消息通知</button>
           <button class="runs-btn ${RUNS_UI.showSettings ? "primary" : ""}" onclick="toggleRunsSettings()">⚙ 监控设置</button>
         </div>
       </header>
@@ -575,6 +632,7 @@ window.renderRunsPage = function renderRunsPage() {
             ${waitingBannerHtml}
             ${RUNS_UI.showSettings ? renderMonitorSettingsHtml() : ""}
             ${openIncCardHtml}
+            ${resolvedIncCardHtml}
             ${emptyHtml}
             ${runDetailHtml}
           </div>
@@ -582,6 +640,13 @@ window.renderRunsPage = function renderRunsPage() {
       </div>
     </div>
   `;
+  const nextDetail = root.querySelector(".runs-detail");
+  const nextList = root.querySelector(".runs-list");
+  const nextLog = root.querySelector("#runsLogScrollBox");
+  if (nextDetail && prevDetailScroll > 0) nextDetail.scrollTop = prevDetailScroll;
+  if (nextList && prevListScroll > 0) nextList.scrollTop = prevListScroll;
+  if (nextLog && prevLogScroll > 0) nextLog.scrollTop = prevLogScroll;
+  if (prevWinScroll > 0) window.scrollTo(0, prevWinScroll);
   if (typeof window.sqApplyBtnFeedback === "function") window.sqApplyBtnFeedback();
 };
 
@@ -727,11 +792,39 @@ window.copyRunLog = async (runId, btn) => {
   }, 1800);
 };
 
+window.setResolvedFilter = (mode) => {
+  RUNS_UI.resolvedFilter = mode || "all";
+  renderRunsPage();
+};
+
+window.resolveAllIncidents = async (action = "solved", btn) => {
+  await window.sqWithBtn(
+    btn || "inc-resolve-all",
+    {
+      fbKey: "inc-resolve-all",
+      busyLabel: "处理中...",
+      okLabel: "✓ 已全部归档",
+      errPrefix: "批量处理失败"
+    },
+    async () => {
+      const r = await api("/api/monitor/resolve-all", {
+        method: "POST",
+        body: JSON.stringify({ action })
+      });
+      if (Array.isArray(r.incidents)) STATE.incidents = r.incidents;
+      if (Array.isArray(r.interventions)) STATE.interventions = r.interventions;
+      renderAll();
+      return { __okToast: `已将 ${r.count || 0} 条待处理异常归档至留档区~` };
+    }
+  );
+};
+
 window.actIncident = async (incidentId, action, btn) => {
   const labelMap = {
     solved: "已标记为已解决",
     resolve: "已标记为已解决",
     ignore: "已忽略该异常",
+    reopen: "已恢复为待处理",
     stop: "已停止运行",
     retry: "已重新启动任务",
     resume: "已继续执行"
@@ -782,7 +875,7 @@ window.triggerManualIntervene = async (incidentId, btn) => {
 window.takeoverIntervene = async (id, btn) => {
   await window.sqWithBtn(
     btn || `takeover-${id}`,
-    { fbKey: `takeover-${id}`, busyLabel: "处理中...", okLabel: "✓ 已接管", okToast: "已标记为手动接管" },
+    { fbKey: `takeover-${id}`, busyLabel: "处理中...", okLabel: "✓ 已接管", okToast: "已标记为用户手动接管" },
     async () => {
       const r = await api("/api/intervene/takeover", { method: "POST", body: JSON.stringify({ id }) });
       if (Array.isArray(r.interventions)) STATE.interventions = r.interventions;

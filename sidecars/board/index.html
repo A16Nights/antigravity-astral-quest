@@ -112,17 +112,32 @@
           <button class="btn-sky btn-sm" id="btnProbeSnow">🔍 检测 SnowLuma 连通性</button>
         </div>
         <div id="snowStatus" class="sky-hint">点击右上角检测当前连通状态</div>
-        <label class="check-row"><input type="checkbox" id="chkNotifyEnabled" /> 启用 SnowLuma QQ 播报</label>
+        <label class="check-row"><input type="checkbox" id="chkNotifyEnabled" /> 启用 SnowLuma QQ 播报（个人私聊：完工 / 异常 / 个人日报）</label>
         <div class="form-grid">
           <label class="field">接收播报的 QQ 号（ownerQQ）<input type="text" id="inOwnerQQ" placeholder="例如 123456789" /></label>
           <label class="field">OneBot HTTP 地址<input type="text" id="inHttpUrl" placeholder="http://127.0.0.1:3000" /></label>
           <label class="field">SnowLuma 目录（可选，留空自动探测）<input type="text" id="inSnowDir" placeholder="留空自动读取本机配置" /></label>
         </div>
-        <div class="btn-row">
+
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <div class="row-between" style="gap:8px;flex-wrap:wrap;">
+            <label class="check-row" style="margin:0;"><input type="checkbox" id="chkGroupReportEnabled" /> 启用对 QQ 群发送日报（群内容与时间可在「每日日报 → QQ 群日报」单独设置）</label>
+            <button type="button" class="btn-sm" id="btnFetchSnowGroups">📋 读取已加群列表</button>
+          </div>
+          <label class="field" style="margin:0;">
+            <span>接收日报的 QQ 群号（支持多个，逗号或空格分隔）</span>
+            <input type="text" id="inReportGroupIds" placeholder="例如 123456789, 987654321（也可点右侧按钮读取群列表一键勾选）" />
+          </label>
+          <div id="snowGroupChips" class="chip-row" style="display:none;"></div>
+        </div>
+
+        <div class="btn-row" style="margin-top:10px;">
           <button class="btn-primary btn-sm" id="btnSaveNotify">💾 保存播报设置</button>
-          <button class="btn-sm" id="btnTestNotify">✉ 发送测试消息到 QQ</button>
+          <button class="btn-sm" id="btnTestNotify">✉ 发送测试消息到个人 QQ</button>
+          <button class="btn-sm" id="btnTestGroupNotify">👥 发送测试消息到群</button>
         </div>
         <div class="muted-sm" id="notifyLastStatus"></div>
+        <div class="muted-sm" id="notifyGroupLastStatus"></div>
       </div>
 
       <div class="box-card">

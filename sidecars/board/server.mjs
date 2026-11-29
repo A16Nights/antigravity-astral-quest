@@ -47,13 +47,21 @@ import {
   updateActivityTodo,
   deleteCalendarActivity
 } from "../../lib/calendar.mjs";
-import { probeSnowLuma, sendQQNotify, detectDefaultOwnerQQ } from "../../lib/snowluma.mjs";
+import {
+  probeSnowLuma,
+  sendQQNotify,
+  sendQQGroupNotify,
+  listSnowLumaGroups,
+  parseGroupIdsInput,
+  detectDefaultOwnerQQ
+} from "../../lib/snowluma.mjs";
 import {
   dispatchToAntigravity,
   dispatchBatchToPinnedSessions,
   getBatchDispatchStatus,
   syncPinnedSessionsFromHistory,
-  listAntigravityModels
+  listAntigravityModels,
+  readConversationPreview
 } from "../../lib/agy-bridge.mjs";
 import { questRunner, DEFAULT_PRELAUNCH_CLEANUP } from "../../lib/runner.mjs";
 import { getReportOverview, saveReportState, sendDailyReportNow, startReportScheduler } from "../../lib/report.mjs";
@@ -893,9 +901,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && pathname === "/api/report/send") {
       const body = await readBody(req);
+      const target = body.target === "group" ? "group" : "personal";
       const resSend = await sendDailyReportNow({
         refreshFirst: body.refreshFirst !== false,
-        trigger: "manual"
+        trigger: "manual",
+        target
       });
       return sendJson(res, 200, { ...resSend, calendar: listCalendarActivities({ includeEnded: false }) });
     }
@@ -919,7 +929,8 @@ const server = http.createServer(async (req, res) => {
       const planId = String(body.id || "");
       const plan = (getPlansState().plans || []).find((p) => p.id === planId);
       if (!plan) return sendJson(res, 404, { ok: false, error: "未找到该流水线方案" });
-      const snap = await questRunner.startPlan(plan, { trigger: "manual" });
+      const startStageIndex = Math.max(0, Math.floor(Number(body.startStageIndex) || 0));
+      const snap = await questRunner.startPlan(plan, { trigger: "manual", startStageIndex });
       return sendJson(res, 200, { ok: true, runner: snap, plans: getPlansOverview() });
     }
 
@@ -1009,6 +1020,23 @@ const server = http.createServer(async (req, res) => {
         interventions: monitorManager.listInterventions({ limit: 100 }),
         runner: questRunner.getSnapshot()
       });
+    }
+    if (req.method === "POST" && pathname === "/api/monitor/resolve-all") {
+      const body = await readBody(req);
+      const action = body.action === "ignore" ? "ignore" : "solved";
+      const result = monitorManager.resolveAllOpenIncidents(action);
+      return sendJson(res, 200, {
+        ok: true,
+        ...result,
+        incidents: monitorManager.listIncidents({ status: "all", limit: 200 }),
+        interventions: monitorManager.listInterventions({ limit: 100 })
+      });
+    }
+    if (req.method === "GET" && pathname === "/api/agy/conversation-preview") {
+      const id = url.searchParams.get("id") || "";
+      const limit = Number(url.searchParams.get("limit") || 14);
+      const preview = await readConversationPreview(id, { maxMessages: limit });
+      return sendJson(res, preview.ok ? 200 : 400, preview);
     }
     if (req.method === "GET" && pathname === "/api/monitor/screenshot") {
       const incidentId = url.searchParams.get("incidentId") || "";
@@ -1148,6 +1176,10 @@ const server = http.createServer(async (req, res) => {
         probe: { online: p.online, url: p.url, loginUin: p.loginUin, nickname: p.nickname, ownerQQ: p.ownerQQ, error: p.error }
       });
     }
+    if (req.method === "GET" && pathname === "/api/notify/groups") {
+      const r = await listSnowLumaGroups();
+      return sendJson(res, 200, r);
+    }
     if (req.method === "POST" && pathname === "/api/notify/save") {
       const body = await readBody(req);
       const cfg = getNotifyState();
@@ -1155,6 +1187,8 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.snowlumaHomeDir === "string") cfg.snowlumaHomeDir = body.snowlumaHomeDir.trim();
       if (typeof body.httpUrl === "string" && body.httpUrl.trim()) cfg.httpUrl = body.httpUrl.trim();
       if (typeof body.ownerQQ === "string") cfg.ownerQQ = body.ownerQQ.trim();
+      if (typeof body.groupReportEnabled === "boolean") cfg.groupReportEnabled = body.groupReportEnabled;
+      if (body.groupIds !== undefined) cfg.groupIds = parseGroupIdsInput(body.groupIds);
       saveNotifyState(cfg);
       return sendJson(res, 200, { ok: true, notify: cfg });
     }
@@ -1162,6 +1196,12 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const text = String(body.message || "【星辉委托板】测试连通成功~ 日常跑完后会在这里汇报进度✨");
       const sent = await sendQQNotify(text, { targetQQ: body.targetQQ || "" });
+      return sendJson(res, 200, { ok: sent.ok, result: sent, notify: getNotifyState() });
+    }
+    if (req.method === "POST" && pathname === "/api/notify/test-group") {
+      const body = await readBody(req);
+      const text = String(body.message || "【星辉委托板】群日报通道测试成功~ 后续会按计划在这里播报二游活动日报✨");
+      const sent = await sendQQGroupNotify(text, { groupIds: body.groupIds || null });
       return sendJson(res, 200, { ok: sent.ok, result: sent, notify: getNotifyState() });
     }
 
