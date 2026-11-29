@@ -64,7 +64,15 @@ import {
   readConversationPreview
 } from "../../lib/agy-bridge.mjs";
 import { questRunner, DEFAULT_PRELAUNCH_CLEANUP } from "../../lib/runner.mjs";
-import { getReportOverview, saveReportState, sendDailyReportNow, renderDailyReportImage, startReportScheduler } from "../../lib/report.mjs";
+import {
+  getReportOverview,
+  saveReportState,
+  syncGroupProfilesFromNotify,
+  backfillGroupNames,
+  sendDailyReportNow,
+  renderDailyReportImage,
+  startReportScheduler
+} from "../../lib/report.mjs";
 import { getPlansOverview, savePlan, deletePlan, getPlansState, startPipelineScheduler, inferScriptInputMode } from "../../lib/pipelines.mjs";
 import { inspectScriptEngine, saveScriptSection, restoreScriptBackup } from "../../lib/script-adapters.mjs";
 import { buildAllEffectiveWorkflows } from "../../lib/workflow-overview.mjs";
@@ -1194,6 +1202,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && pathname === "/api/notify/groups") {
       const r = await listSnowLumaGroups();
+      if (r.ok && Array.isArray(r.groups) && r.groups.length) {
+        const nameMap = Object.fromEntries(r.groups.map((g) => [g.groupId, g.groupName]));
+        backfillGroupNames(nameMap);
+        return sendJson(res, 200, { ...r, report: getReportOverview() });
+      }
       return sendJson(res, 200, r);
     }
     if (req.method === "POST" && pathname === "/api/notify/save") {
@@ -1204,9 +1217,14 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.httpUrl === "string" && body.httpUrl.trim()) cfg.httpUrl = body.httpUrl.trim();
       if (typeof body.ownerQQ === "string") cfg.ownerQQ = body.ownerQQ.trim();
       if (typeof body.groupReportEnabled === "boolean") cfg.groupReportEnabled = body.groupReportEnabled;
-      if (body.groupIds !== undefined) cfg.groupIds = parseGroupIdsInput(body.groupIds);
+      if (body.groupIds !== undefined) {
+        cfg.groupIds = parseGroupIdsInput(body.groupIds);
+      }
       saveNotifyState(cfg);
-      return sendJson(res, 200, { ok: true, notify: cfg });
+      if (body.groupIds !== undefined) {
+        syncGroupProfilesFromNotify(cfg.groupIds, body.groupNameMap || {});
+      }
+      return sendJson(res, 200, { ok: true, notify: cfg, report: getReportOverview() });
     }
     if (req.method === "POST" && pathname === "/api/notify/test") {
       const body = await readBody(req);

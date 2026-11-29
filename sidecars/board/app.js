@@ -1449,6 +1449,7 @@ function renderAll() {
   document.getElementById("notifyLastStatus").textContent = n.lastStatus ? ("个人私聊最近推送：" + n.lastStatus) : "";
   const grpStatusEl = document.getElementById("notifyGroupLastStatus");
   if (grpStatusEl) grpStatusEl.textContent = n.lastGroupStatus ? ("QQ 群最近推送：" + n.lastGroupStatus) : "";
+  if (typeof window.renderNotifySyncedGroups === "function") window.renderNotifySyncedGroups();
   if (typeof window.renderSnowGroupChips === "function") window.renderSnowGroupChips();
 
   renderAgySettingsCard();
@@ -2148,24 +2149,44 @@ document.getElementById("btnProbeSnow").onclick = async function () {
     }
   );
 };
-let SNOW_GROUPS_CACHE = [];
+window.SQ_SNOW_GROUPS_CACHE = [];
 
 function getDraftGroupIdSet() {
   const raw = document.getElementById("inReportGroupIds")?.value || "";
   return new Set(raw.split(/[\s,，;；\r\n]+/).map((x) => x.trim()).filter((x) => /^\d{5,13}$/.test(x)));
 }
 
+window.renderNotifySyncedGroups = function renderNotifySyncedGroups() {
+  const wrap = document.getElementById("notifySyncedGroups");
+  if (!wrap) return;
+  const list = Array.isArray(STATE?.report?.groupProfiles) ? STATE.report.groupProfiles : [];
+  if (!list.length) {
+    wrap.style.display = "none";
+    wrap.innerHTML = "";
+    return;
+  }
+  wrap.style.display = "flex";
+  wrap.innerHTML = `<span class="muted-sm" style="margin-right:2px;">已同步独立群配置（点击直达编辑）：</span>` + list.map((entry) => {
+    const gp = entry.settings || {};
+    const shortId = entry.groupId.length > 6 ? `${entry.groupId.slice(0, 3)}…${entry.groupId.slice(-3)}` : entry.groupId;
+    const label = entry.groupName ? `${entry.groupName} (${shortId})` : `群 ${shortId}`;
+    const tag = gp.enabled ? `${gp.at || "12:00"}${gp.sendAsImage ? " 🖼️" : ""}` : (gp.sendAsImage ? "未定时 🖼️" : "未定时");
+    return `<button type="button" class="chip-btn active" onclick="openGroupReportFor('${esc(entry.groupId)}')" title="点击前往「每日日报」单独配置该群（${esc(entry.groupId)}）">👥 ${esc(label)} · ${esc(tag)} →</button>`;
+  }).join("");
+};
+
 window.renderSnowGroupChips = function renderSnowGroupChips() {
   const wrap = document.getElementById("snowGroupChips");
   if (!wrap) return;
-  if (!SNOW_GROUPS_CACHE.length) {
+  const cache = Array.isArray(window.SQ_SNOW_GROUPS_CACHE) ? window.SQ_SNOW_GROUPS_CACHE : [];
+  if (!cache.length) {
     wrap.style.display = "none";
     wrap.innerHTML = "";
     return;
   }
   const picked = getDraftGroupIdSet();
   wrap.style.display = "flex";
-  wrap.innerHTML = SNOW_GROUPS_CACHE.map((g) => {
+  wrap.innerHTML = cache.map((g) => {
     const on = picked.has(g.groupId);
     return `<button type="button" class="chip-btn ${on ? "active" : ""}" onclick="toggleSnowGroupId('${esc(g.groupId)}')" title="群号：${esc(g.groupId)}${g.memberCount ? ` · ${g.memberCount}人` : ""}">${esc(g.groupName)} (${esc(g.groupId)})</button>`;
   }).join("");
@@ -2193,9 +2214,10 @@ if (btnFetchGroups) {
           toast(r.error || "读取群列表失败", "warn");
           return false;
         }
-        SNOW_GROUPS_CACHE = Array.isArray(r.groups) ? r.groups : [];
-        window.renderSnowGroupChips();
-        return { __okToast: `已读取 ${SNOW_GROUPS_CACHE.length} 个已加 QQ 群，点选即可填入~` };
+        window.SQ_SNOW_GROUPS_CACHE = Array.isArray(r.groups) ? r.groups : [];
+        if (r.report) STATE.report = r.report;
+        renderAll();
+        return { __okToast: `已读取 ${window.SQ_SNOW_GROUPS_CACHE.length} 个已加 QQ 群，点选即可填入并同步群名~` };
       }
     );
   };
@@ -2204,8 +2226,12 @@ if (btnFetchGroups) {
 document.getElementById("btnSaveNotify").onclick = async function () {
   await window.sqWithBtn(
     this,
-    { busyLabel: "保存中...", okLabel: "✓ 已保存", okToast: "SnowLuma 播报与群设置已保存", errPrefix: "保存失败" },
+    { busyLabel: "保存中...", okLabel: "✓ 已保存", okToast: "SnowLuma 播报与多群配置已同步保存", errPrefix: "保存失败" },
     async () => {
+      const groupNameMap = {};
+      for (const g of (window.SQ_SNOW_GROUPS_CACHE || [])) {
+        if (g?.groupId && g?.groupName) groupNameMap[g.groupId] = g.groupName;
+      }
       const r = await api("/api/notify/save", {
         method: "POST",
         body: JSON.stringify({
@@ -2214,11 +2240,12 @@ document.getElementById("btnSaveNotify").onclick = async function () {
           httpUrl: document.getElementById("inHttpUrl").value,
           snowlumaHomeDir: document.getElementById("inSnowDir").value,
           groupReportEnabled: Boolean(document.getElementById("chkGroupReportEnabled")?.checked),
-          groupIds: document.getElementById("inReportGroupIds")?.value || ""
+          groupIds: document.getElementById("inReportGroupIds")?.value || "",
+          groupNameMap
         })
       });
       STATE.notify = r.notify;
-      try { const rr = await api("/api/report"); if (rr?.report) STATE.report = rr.report; } catch {}
+      if (r.report) STATE.report = r.report;
       renderAll();
     }
   );

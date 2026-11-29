@@ -125,9 +125,10 @@
             <button type="button" class="btn-sm" id="btnFetchSnowGroups">📋 读取已加群列表</button>
           </div>
           <label class="field" style="margin:0;">
-            <span>接收日报的 QQ 群号（支持多个，逗号或空格分隔）</span>
+            <span>接收日报的 QQ 群号（与「每日日报 → QQ 群日报」双向实时同步，支持多个群号逗号或空格分隔）</span>
             <input type="text" id="inReportGroupIds" placeholder="例如 123456789, 987654321（也可点右侧按钮读取群列表一键勾选）" />
           </label>
+          <div id="notifySyncedGroups" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;"></div>
           <div id="snowGroupChips" class="chip-row" style="display:none;"></div>
         </div>
 

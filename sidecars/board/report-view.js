@@ -8,6 +8,7 @@ const REPORT_UI = {
   busy: false,
   sentBanner: "",
   snowGroups: null,    // null | Array<{ groupId, groupName, memberCount }>
+  snowGroupsOpen: false,
   snowGroupsErr: "",
   snowLoading: false,
   copyPanelOpen: false,
@@ -101,7 +102,11 @@ function renderReportPreviewHtml(title, text, customHeader = "") {
 function renderGroupSelectorCard(groupEntries, activeEntry, groupNotifyOn) {
   const activeId = activeEntry?.groupId || "";
   const existingSet = new Set(groupEntries.map((x) => x.groupId));
-  const snowList = Array.isArray(REPORT_UI.snowGroups) ? REPORT_UI.snowGroups : null;
+  const snowList = REPORT_UI.snowGroupsOpen
+    ? (Array.isArray(REPORT_UI.snowGroups)
+      ? REPORT_UI.snowGroups
+      : (Array.isArray(window.SQ_SNOW_GROUPS_CACHE) ? window.SQ_SNOW_GROUPS_CACHE : null))
+    : null;
 
   return `
     <section class="runs-card" style="gap:12px;">
@@ -134,7 +139,8 @@ function renderGroupSelectorCard(groupEntries, activeEntry, groupNotifyOn) {
           ? groupEntries.map((entry) => {
               const gp = entry.settings || {};
               const isAct = entry.groupId === activeId;
-              const label = entry.groupName ? `${entry.groupName}` : `群 ${maskGidShort(entry.groupId)}`;
+              const hasName = Boolean(entry.groupName && entry.groupName.trim());
+              const label = hasName ? entry.groupName : `群 ${maskGidShort(entry.groupId)}`;
               const subTag = gp.enabled
                 ? `${gp.at || "12:00"}${gp.sendAsImage ? " 🖼️" : ""}`
                 : (gp.sendAsImage ? "未定时 🖼️" : "未定时");
@@ -142,7 +148,7 @@ function renderGroupSelectorCard(groupEntries, activeEntry, groupNotifyOn) {
                 <button type="button" class="runs-btn ${isAct ? "primary" : ""}" style="padding:6px 12px;display:inline-flex;align-items:center;gap:6px;"
                         onclick="selectReportGroup('${esc(entry.groupId)}')" title="群号：${esc(entry.groupId)}">
                   <span>${esc(label)}</span>
-                  <span style="font-size:11px;opacity:0.78;font-family:Consolas,monospace;">${esc(maskGidShort(entry.groupId))}</span>
+                  ${hasName ? `<span style="font-size:11px;opacity:0.78;font-family:Consolas,monospace;">${esc(maskGidShort(entry.groupId))}</span>` : ""}
                   <span class="r-badge ${gp.enabled ? "ok" : ""}" style="padding:1px 6px;font-size:10.5px;">${esc(subTag)}</span>
                 </button>
               `;
@@ -168,7 +174,7 @@ function renderGroupSelectorCard(groupEntries, activeEntry, groupNotifyOn) {
         <div style="padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.22);display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <span class="mon-hint">本机 SnowLuma 已加入 ${snowList.length} 个 QQ 群（点击任意群即可一键添加或切换过去单独设置）：</span>
-            <button type="button" class="runs-link-btn" onclick="REPORT_UI.snowGroups=null;renderReportPage();">收起</button>
+            <button type="button" class="runs-link-btn" onclick="REPORT_UI.snowGroupsOpen=false;renderReportPage();">收起</button>
           </div>
           <div class="chip-row">
             ${snowList.length
@@ -525,6 +531,17 @@ window.switchReportChannel = (ch) => {
   renderReportPage();
 };
 
+window.openGroupReportFor = (gid) => {
+  REPORT_UI.channel = "group";
+  REPORT_UI.selectedGroupId = String(gid || "").trim();
+  REPORT_UI.previewMode = "auto";
+  REPORT_UI.copyPanelOpen = false;
+  REPORT_UI.imgRev = Date.now();
+  REPORT_UI.sentBanner = "";
+  if (typeof window.switchTab === "function") window.switchTab("report");
+  renderReportPage();
+};
+
 window.selectReportGroup = (gid) => {
   REPORT_UI.selectedGroupId = String(gid || "").trim();
   REPORT_UI.previewMode = "auto";
@@ -636,7 +653,11 @@ window.fetchSnowLumaGroupsForReport = async (btn) => {
     const r = await api("/api/notify/groups");
     if (r.ok) {
       REPORT_UI.snowGroups = Array.isArray(r.groups) ? r.groups : [];
-      toast(`已获取 ${REPORT_UI.snowGroups.length} 个本机已加入 QQ 群~`, "ok");
+      REPORT_UI.snowGroupsOpen = true;
+      window.SQ_SNOW_GROUPS_CACHE = REPORT_UI.snowGroups;
+      if (r.report) STATE.report = r.report;
+      renderAll();
+      toast(`已获取 ${REPORT_UI.snowGroups.length} 个本机已加入 QQ 群并自动同步群名~`, "ok");
     } else {
       REPORT_UI.snowGroups = null;
       REPORT_UI.snowGroupsErr = r.error || "获取群列表失败";
