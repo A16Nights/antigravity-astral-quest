@@ -101,7 +101,7 @@
         {
           icon: "🔔",
           title: "版本检查与可选 QQ 播报",
-          text: "点击顶栏「v0.1.0」可随时查看版本与检查更新；若本机运行着 SnowLuma，也可开启每日日报与巡航完工 QQ 提醒。"
+          text: "点击顶栏{{VERSION_BADGE}}可随时查看版本与检查更新；若本机运行着 SnowLuma，也可开启个人与 QQ 群独立每日日报及巡航完工提醒。"
         }
       ],
       tip: "随时可点击顶栏「? 指南」重看本教程；支持键盘 ← / → 翻页与 Esc 关闭。"
@@ -201,6 +201,12 @@
     }
     root.style.display = "flex";
 
+    const resolveGuideText = (text) => {
+      const verLabel = (document.getElementById("btnPluginVersion")?.textContent || "").trim();
+      const badge = /^v\d/i.test(verLabel) ? `版本号按钮（${verLabel}）` : "版本号按钮";
+      return String(text || "").replaceAll("{{VERSION_BADGE}}", badge);
+    };
+
     const st = GUIDE_STEPS[UI.stepIdx] || GUIDE_STEPS[0];
     const isFirst = UI.stepIdx === 0;
     const isLast = UI.stepIdx === GUIDE_STEPS.length - 1;
@@ -242,7 +248,7 @@
             ${(st.items || []).map((it) => `
               <div class="aq-guide-item">
                 <div class="aq-guide-item-head">${it.icon} ${esc(it.title)}</div>
-                <div class="aq-guide-item-text">${esc(it.text)}</div>
+                <div class="aq-guide-item-text">${esc(resolveGuideText(it.text))}</div>
               </div>
             `).join("")}
           </div>
