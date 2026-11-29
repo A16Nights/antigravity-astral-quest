@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://github.com/A16Nights/antigravity-astral-quest/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-astral-quest?include_prereleases&style=flat-square&label=Beta%20Release&color=4cc9f0&labelColor=1e293b" alt="Release"></a>
-  <img src="https://img.shields.io/badge/Stage-Beta%20v0.1.0-f5b95b?style=flat-square&labelColor=1e293b" alt="Beta">
+  <img src="https://img.shields.io/badge/Stage-Beta-f5b95b?style=flat-square&labelColor=1e293b" alt="Beta">
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-818cf8?style=flat-square&labelColor=1e293b" alt="Antigravity">
   <img src="https://img.shields.io/badge/Platform-Windows-0ea5e9?style=flat-square&labelColor=1e293b" alt="Windows">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
@@ -24,7 +24,7 @@
 </div>
 
 > [!WARNING]
-> **🧪 Early Beta Notice (`v0.1.0` Beta) — Please Read Before Use**
+> **🧪 Early Beta Notice — Please Read Before Use**
 >
 > 1. **Under Active Iteration**: Features, engine adapters, and automation heuristics are still evolving and need further refinement.
 > 2. **Not Plug-and-Play Across Different PCs**: Display resolutions, DPI scaling, emulator install paths, ADB ports, admin privileges, and client environments vary widely from machine to machine. Generic workflow blocks and presets are intended as starting points that you should adapt to your own setup rather than expecting them to work out of the box.
@@ -41,7 +41,9 @@
   - **Zero-Dependency Screen Template Matcher**: Fullscreen capture, HTML5 Canvas drag-to-crop, and two-stage Windows .NET `Bitmap.LockBits` matching (no Python or OpenCV required).
   - **Editable Preset Library**: Clean, path-free starter presets that you can customize, duplicate, create from scratch, or save directly from any game's workflow.
 - **📦 Script Library & 5-Engine Config Viewer**: Inspect and edit configs for `ok-script`, `MaaFramework/MFAAvalonia`, `MXU`, `BetterGI`, `OneDragon`, and `MAA` with automatic `.sweetquest.bak` backups and one-click restore, plus GitHub Release checks and multi-stage parallel/scheduled plans.
-- **📡 Run Monitor, Daily Digest & Per-Scene Agent Models**: Live per-run log streaming, adaptive stall detection, automatic screenshot + Antigravity Agent intervention, customizable Agent display name (defaults to `Agent`), and **independent model selectors for every Agent action button** (daily digest, event updates, script updates, troubleshooting, incident intervention, and run summaries).
+- **📡 Run Monitor, Anti-Cascade Protection & Per-Scene Agent Models**:
+  - Live per-run log streaming, smart adaptive stall detection (5-minute default, 2/3/4/6/8-minute presets, `2.5x` learned threshold with protected manual/Agent overrides), automatic screenshot + Antigravity Agent intervention, customizable Agent display name (defaults to `Agent`), and **independent model selectors for every Agent action button**.
+  - **🛡️ Pipeline Anti-Cascade Guards (Wait + Cleanup)**: Multi-stage pipelines automatically pause before starting the next game while an auto-triggered `act` intervention session is running (default 5-minute cap with an in-panel **Skip Wait** banner), and clean up leftover game/script processes before advancing to prevent dual-3D-game VRAM and focus collisions (both configurable in Monitor Settings).
 - **✨ First-Run Interactive Onboarding (`? 指南`)**: A 4-step walkthrough opens automatically on first launch with live UI spotlight buttons that switch tabs and pulse-highlight real controls, persisted to `~/.gemini/sweetquest/onboarding.json` and reopenable anytime from the top bar.
 
 ---

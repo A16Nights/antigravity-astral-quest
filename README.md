@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://github.com/A16Nights/antigravity-astral-quest/releases"><img src="https://img.shields.io/github/v/release/A16Nights/antigravity-astral-quest?include_prereleases&style=flat-square&label=Beta%20Release&color=4cc9f0&labelColor=1e293b" alt="Release"></a>
-  <img src="https://img.shields.io/badge/Stage-Beta%20v0.1.0-f5b95b?style=flat-square&labelColor=1e293b" alt="Beta">
+  <img src="https://img.shields.io/badge/Stage-Beta-f5b95b?style=flat-square&labelColor=1e293b" alt="Beta">
   <img src="https://img.shields.io/badge/Google_Antigravity-Native_Plugin-818cf8?style=flat-square&labelColor=1e293b" alt="Antigravity">
   <img src="https://img.shields.io/badge/Platform-Windows-0ea5e9?style=flat-square&labelColor=1e293b" alt="Windows">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.0.0-10b981?style=flat-square&labelColor=1e293b" alt="Node.js">
@@ -24,7 +24,7 @@
 </div>
 
 > [!WARNING]
-> **🧪 测试版说明（v0.1.0 Beta）—— 使用前请务必阅读**
+> **🧪 测试版说明（Beta）—— 使用前请务必阅读**
 >
 > 1. **功能仍在持续完善中**：本项目当前为早期公测版本，界面细节、脚本适配规则与自动化稳定性仍在不断打磨。
 > 2. **通用脚本与流程无法保证“开箱即用”**：不同电脑的分辨率、DPI 缩放、模拟器安装目录、ADB 端口、权限设置及游戏客户端环境各不相同，巡航工坊里的通用积木与模板预设通常需要你结合自己的机器环境自行微调参数，而不能直接一键照搬就跑通。
@@ -50,8 +50,11 @@
 - **5 大主流脚本引擎配置可视化**：自动解析 `ok-script`、`MaaFramework / MFAAvalonia`、`MXU`、`BetterGI`、`OneDragon` 与经典 `MAA` 的任务清单与参数，支持查看「🔍 如何实现」；写回原配置前自动留存同目录 `.sweetquest.bak` 备份并提供 **一键还原备份**。
 - **多方案阶段并行编排 & 定时巡航**：支持配置多套流水线方案、同阶段并发执行（如后台模拟器 + 前台 PC 混排）、前台键鼠冲突提示以及按星期/时间点的定时巡航。
 
-### 4. 📡 运行监控、每日日报与灵活的 Agent 联动
-- **双栏实时日志监控 & 异常干预**：每轮运行独立保存日志与自适应卡死判定阈值，出错/卡死时支持自动截屏并唤起 Antigravity Agent 协助诊断或处理，完工后可自动总结汇报。
+### 4. 📡 运行监控、防连锁崩溃双保险与灵活的 Agent 联动
+- **双栏实时日志监控 & 自适应卡死判定**：每轮运行独立保存日志；默认全局卡死阈值 **5 分钟**（支持 2/3/4/6/8 分钟细粒度预设），自动按历史最长安静间隔的 2.5 倍自适应学习（保底 3 分钟）并保护手动 / Agent 专属阈值不被覆写；出错或卡住时自动截屏并唤起 Antigravity Agent 协助诊断或处理，完工后可自动总结汇报。
+- **🛡️ 巡航防连锁崩溃双保险（挂起等待 + 失败兜底清场）**：
+  - **异常干预期间暂停推进**：多游戏巡航中途出错并自动唤醒 Agent 处理（`诊断并处理`模式）时，巡航自动挂起等待处理结束（默认上限 5 分钟，侧栏显示等待横幅并支持一键 **`⏭ 跳过等待`**），防止与下一款游戏抢夺桌面焦点与显卡；
+  - **切下一项前自动兜底清场**：单个游戏失败或卡住后、推进下一阶段前，自动清理本游戏残留客户端与脚本进程并缓冲 `2.5s` 释放显存（内置 12 款主流游戏主进程预设），杜绝大型 3D 游戏双开引发的连锁崩溃；两项守卫均默认开启，可在监控设置中按需开关。
 - **可自定义 Agent 称呼 & 分场景独立模型开关**：
   - 默认称呼留空显示 **`Agent`**，可在设置页自由修改按钮上的称呼；
   - 全部 6 个 Agent 协作场景（每日日报总结、查活动/网页源、脚本更新、脚本排障、异常干预、完工总结）均支持**单独指定具体模型**（同步本机 Antigravity 官方原生模型，以及通过苍蓝星轨 [Azure Orbit](https://github.com/A16Nights/antigravity-azure-orbit) 或其他方式挂载的外部自定义模型），互不干扰。
