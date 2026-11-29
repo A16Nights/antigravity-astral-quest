@@ -1444,8 +1444,6 @@ function renderAll() {
   document.getElementById("inSnowDir").value = n.snowlumaHomeDir || "";
   const chkGrp = document.getElementById("chkGroupReportEnabled");
   if (chkGrp) chkGrp.checked = Boolean(n.groupReportEnabled);
-  const inGrp = document.getElementById("inReportGroupIds");
-  if (inGrp) inGrp.value = Array.isArray(n.groupIds) ? n.groupIds.join(", ") : "";
   document.getElementById("notifyLastStatus").textContent = n.lastStatus ? ("个人私聊最近推送：" + n.lastStatus) : "";
   const grpStatusEl = document.getElementById("notifyGroupLastStatus");
   if (grpStatusEl) grpStatusEl.textContent = n.lastGroupStatus ? ("QQ 群最近推送：" + n.lastGroupStatus) : "";
@@ -2151,27 +2149,46 @@ document.getElementById("btnProbeSnow").onclick = async function () {
 };
 window.SQ_SNOW_GROUPS_CACHE = [];
 
-function getDraftGroupIdSet() {
-  const raw = document.getElementById("inReportGroupIds")?.value || "";
-  return new Set(raw.split(/[\s,，;；\r\n]+/).map((x) => x.trim()).filter((x) => /^\d{5,13}$/.test(x)));
+function getConfiguredGroupEntries() {
+  const profiles = Array.isArray(STATE?.report?.groupProfiles) ? STATE.report.groupProfiles : [];
+  if (profiles.length) return profiles;
+  const gids = Array.isArray(STATE?.notify?.groupIds) ? STATE.notify.groupIds : [];
+  return gids.map((gid) => ({ groupId: String(gid), groupName: "", settings: {} }));
+}
+
+function getConfiguredGroupIdSet() {
+  return new Set(getConfiguredGroupEntries().map((x) => String(x.groupId || "").trim()).filter((x) => /^\d{5,13}$/.test(x)));
 }
 
 window.renderNotifySyncedGroups = function renderNotifySyncedGroups() {
   const wrap = document.getElementById("notifySyncedGroups");
   if (!wrap) return;
-  const list = Array.isArray(STATE?.report?.groupProfiles) ? STATE.report.groupProfiles : [];
+  const list = getConfiguredGroupEntries();
   if (!list.length) {
-    wrap.style.display = "none";
-    wrap.innerHTML = "";
+    wrap.innerHTML = `<span class="muted-sm">还没有添加接收日报的 QQ 群，可在下方输入群号添加，或点右上角「📋 读取已加群列表」一键挑选~</span>`;
     return;
   }
-  wrap.style.display = "flex";
-  wrap.innerHTML = `<span class="muted-sm" style="margin-right:2px;">已同步独立群配置（点击直达编辑）：</span>` + list.map((entry) => {
+  wrap.innerHTML = list.map((entry) => {
     const gp = entry.settings || {};
-    const shortId = entry.groupId.length > 6 ? `${entry.groupId.slice(0, 3)}…${entry.groupId.slice(-3)}` : entry.groupId;
-    const label = entry.groupName ? `${entry.groupName} (${shortId})` : `群 ${shortId}`;
+    const gid = String(entry.groupId || "");
+    const shortId = gid.length > 6 ? `${gid.slice(0, 3)}…${gid.slice(-3)}` : gid;
+    const hasName = Boolean(entry.groupName && entry.groupName.trim());
+    const label = hasName ? entry.groupName : `群 ${shortId}`;
     const tag = gp.enabled ? `${gp.at || "12:00"}${gp.sendAsImage ? " 🖼️" : ""}` : (gp.sendAsImage ? "未定时 🖼️" : "未定时");
-    return `<button type="button" class="chip-btn active" onclick="openGroupReportFor('${esc(entry.groupId)}')" title="点击前往「每日日报」单独配置该群（${esc(entry.groupId)}）">👥 ${esc(label)} · ${esc(tag)} →</button>`;
+    return `
+      <span style="display:inline-flex;align-items:center;border-radius:999px;border:1px solid rgba(56,189,248,0.34);background:rgba(56,189,248,0.11);overflow:hidden;">
+        <button type="button" onclick="openGroupReportFor('${esc(gid)}')"
+                style="border:0;background:transparent;color:#e0f2fe;padding:5px 9px 5px 11px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"
+                title="点击前往「每日日报」单独配置该群（群号：${esc(gid)}）">
+          <span>👥 ${esc(label)}</span>
+          ${hasName ? `<span style="font-size:11px;opacity:0.75;font-family:Consolas,monospace;">${esc(shortId)}</span>` : ""}
+          <span class="r-badge ${gp.enabled ? "ok" : ""}" style="padding:1px 6px;font-size:10.5px;">${esc(tag)}</span>
+        </button>
+        <button type="button" onclick="removeNotifyGroupId('${esc(gid)}')"
+                style="border:0;border-left:1px solid rgba(255,255,255,0.12);background:transparent;color:#94a3b8;padding:5px 8px;font-size:11.5px;cursor:pointer;"
+                title="移除群 ${esc(gid)}">✕</button>
+      </span>
+    `;
   }).join("");
 };
 
@@ -2184,23 +2201,96 @@ window.renderSnowGroupChips = function renderSnowGroupChips() {
     wrap.innerHTML = "";
     return;
   }
-  const picked = getDraftGroupIdSet();
+  const picked = getConfiguredGroupIdSet();
   wrap.style.display = "flex";
   wrap.innerHTML = cache.map((g) => {
     const on = picked.has(g.groupId);
-    return `<button type="button" class="chip-btn ${on ? "active" : ""}" onclick="toggleSnowGroupId('${esc(g.groupId)}')" title="群号：${esc(g.groupId)}${g.memberCount ? ` · ${g.memberCount}人` : ""}">${esc(g.groupName)} (${esc(g.groupId)})</button>`;
+    const safeName = String(g.groupName || "").replace(/'/g, "\\'");
+    return `<button type="button" class="chip-btn ${on ? "active" : ""}" onclick="toggleSnowGroupId('${esc(g.groupId)}', '${esc(safeName)}')" title="群号：${esc(g.groupId)}${g.memberCount ? ` · ${g.memberCount}人` : ""}">${on ? "✓ " : "＋ "}${esc(g.groupName)} (${esc(g.groupId)})</button>`;
   }).join("");
 };
 
-window.toggleSnowGroupId = (gid) => {
-  const inp = document.getElementById("inReportGroupIds");
-  if (!inp) return;
-  const set = getDraftGroupIdSet();
-  if (set.has(gid)) set.delete(gid);
-  else set.add(gid);
-  inp.value = Array.from(set).join(", ");
-  window.renderSnowGroupChips();
+window.addNotifyGroupFromInput = async function addNotifyGroupFromInput() {
+  const idEl = document.getElementById("inAddNotifyGroupId");
+  const nameEl = document.getElementById("inAddNotifyGroupName");
+  const gid = String(idEl?.value || "").trim();
+  const gname = String(nameEl?.value || "").trim();
+  if (!/^\d{5,13}$/.test(gid)) {
+    toast("请输入有效的 5~13 位 QQ 群号", "warn");
+    return;
+  }
+  try {
+    const r = await api("/api/report/settings", {
+      method: "POST",
+      body: JSON.stringify({ groupProfile: { groupId: gid, groupName: gname } })
+    });
+    if (r.report) STATE.report = r.report;
+    if (r.notify) STATE.notify = r.notify;
+    if (idEl) idEl.value = "";
+    if (nameEl) nameEl.value = "";
+    renderAll();
+    toast(`已添加群「${gname || gid}」，并与每日日报同步~`, "ok");
+  } catch (e) {
+    toast("添加群失败: " + e.message, "err");
+  }
 };
+
+window.removeNotifyGroupId = async function removeNotifyGroupId(gid) {
+  const cleanGid = String(gid || "").trim();
+  if (!cleanGid) return;
+  const entry = getConfiguredGroupEntries().find((x) => x.groupId === cleanGid);
+  const label = entry?.groupName ? `${entry.groupName}（${cleanGid}）` : cleanGid;
+  if (!confirm(`确定移除 QQ 群「${label}」吗？（将同步移除其在「每日日报」的独立配置）`)) return;
+  try {
+    const r = await api("/api/report/settings", {
+      method: "POST",
+      body: JSON.stringify({ removeGroupProfile: cleanGid })
+    });
+    if (r.report) STATE.report = r.report;
+    if (r.notify) STATE.notify = r.notify;
+    renderAll();
+    toast(`已移除群「${label}」`, "ok");
+  } catch (e) {
+    toast("移除群失败: " + e.message, "err");
+  }
+};
+
+window.toggleSnowGroupId = async (gid, gname = "") => {
+  const cleanGid = String(gid || "").trim();
+  if (!/^\d{5,13}$/.test(cleanGid)) return;
+  const picked = getConfiguredGroupIdSet();
+  try {
+    const payload = picked.has(cleanGid)
+      ? { removeGroupProfile: cleanGid }
+      : { groupProfile: { groupId: cleanGid, groupName: String(gname || "").trim() } };
+    const r = await api("/api/report/settings", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    if (r.report) STATE.report = r.report;
+    if (r.notify) STATE.notify = r.notify;
+    renderAll();
+    toast(picked.has(cleanGid) ? `已取消群「${gname || cleanGid}」` : `已添加群「${gname || cleanGid}」并同步群名~`, "ok");
+  } catch (e) {
+    toast("更新群失败: " + e.message, "err");
+  }
+};
+
+const btnAddNotifyGroupEl = document.getElementById("btnAddNotifyGroup");
+if (btnAddNotifyGroupEl) {
+  btnAddNotifyGroupEl.onclick = () => window.addNotifyGroupFromInput();
+}
+for (const inputId of ["inAddNotifyGroupId", "inAddNotifyGroupName"]) {
+  const el = document.getElementById(inputId);
+  if (el) {
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        window.addNotifyGroupFromInput();
+      }
+    });
+  }
+}
 
 const btnFetchGroups = document.getElementById("btnFetchSnowGroups");
 if (btnFetchGroups) {
@@ -2217,7 +2307,7 @@ if (btnFetchGroups) {
         window.SQ_SNOW_GROUPS_CACHE = Array.isArray(r.groups) ? r.groups : [];
         if (r.report) STATE.report = r.report;
         renderAll();
-        return { __okToast: `已读取 ${window.SQ_SNOW_GROUPS_CACHE.length} 个已加 QQ 群，点选即可填入并同步群名~` };
+        return { __okToast: `已读取 ${window.SQ_SNOW_GROUPS_CACHE.length} 个已加 QQ 群，点击即可添加或取消~` };
       }
     );
   };
@@ -2226,12 +2316,8 @@ if (btnFetchGroups) {
 document.getElementById("btnSaveNotify").onclick = async function () {
   await window.sqWithBtn(
     this,
-    { busyLabel: "保存中...", okLabel: "✓ 已保存", okToast: "SnowLuma 播报与多群配置已同步保存", errPrefix: "保存失败" },
+    { busyLabel: "保存中...", okLabel: "✓ 已保存", okToast: "SnowLuma 播报设置已保存", errPrefix: "保存失败" },
     async () => {
-      const groupNameMap = {};
-      for (const g of (window.SQ_SNOW_GROUPS_CACHE || [])) {
-        if (g?.groupId && g?.groupName) groupNameMap[g.groupId] = g.groupName;
-      }
       const r = await api("/api/notify/save", {
         method: "POST",
         body: JSON.stringify({
@@ -2239,9 +2325,7 @@ document.getElementById("btnSaveNotify").onclick = async function () {
           ownerQQ: document.getElementById("inOwnerQQ").value,
           httpUrl: document.getElementById("inHttpUrl").value,
           snowlumaHomeDir: document.getElementById("inSnowDir").value,
-          groupReportEnabled: Boolean(document.getElementById("chkGroupReportEnabled")?.checked),
-          groupIds: document.getElementById("inReportGroupIds")?.value || "",
-          groupNameMap
+          groupReportEnabled: Boolean(document.getElementById("chkGroupReportEnabled")?.checked)
         })
       });
       STATE.notify = r.notify;
@@ -2257,7 +2341,6 @@ document.getElementById("btnTestNotify").onclick = async function () {
     async () => {
       const r = await api("/api/notify/test", { method: "POST", body: JSON.stringify({}) });
       STATE.notify = r.notify;
-      try { const rr = await api("/api/report"); if (rr?.report) STATE.report = rr.report; } catch {}
       renderAll();
     }
   );
@@ -2269,10 +2352,14 @@ if (btnTestGroup) {
       this,
       { busyLabel: "群发测试中...", okLabel: "✓ 已发往群", errPrefix: "群测试失败" },
       async () => {
-        const rawGids = document.getElementById("inReportGroupIds")?.value || "";
+        const gids = Array.from(getConfiguredGroupIdSet());
+        if (!gids.length) {
+          toast("请先添加至少一个 QQ 群再测试发送~", "warn");
+          return false;
+        }
         const r = await api("/api/notify/test-group", {
           method: "POST",
-          body: JSON.stringify({ groupIds: rawGids })
+          body: JSON.stringify({ groupIds: gids })
         });
         STATE.notify = r.notify;
         renderAll();

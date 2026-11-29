@@ -119,16 +119,17 @@
           <label class="field">SnowLuma 目录（可选，留空自动探测）<input type="text" id="inSnowDir" placeholder="留空自动读取本机配置" /></label>
         </div>
 
-        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:9px;">
           <div class="row-between" style="gap:8px;flex-wrap:wrap;">
-            <label class="check-row" style="margin:0;"><input type="checkbox" id="chkGroupReportEnabled" /> 启用对 QQ 群发送日报（群内容与时间可在「每日日报 → QQ 群日报」单独设置）</label>
+            <label class="check-row" style="margin:0;"><input type="checkbox" id="chkGroupReportEnabled" /> 启用对 QQ 群发送日报（以下群列表与「每日日报 → QQ 群日报」实时同步）</label>
             <button type="button" class="btn-sm" id="btnFetchSnowGroups">📋 读取已加群列表</button>
           </div>
-          <label class="field" style="margin:0;">
-            <span>接收日报的 QQ 群号（与「每日日报 → QQ 群日报」双向实时同步，支持多个群号逗号或空格分隔）</span>
-            <input type="text" id="inReportGroupIds" placeholder="例如 123456789, 987654321（也可点右侧按钮读取群列表一键勾选）" />
-          </label>
-          <div id="notifySyncedGroups" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;"></div>
+          <div id="notifySyncedGroups" style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="inAddNotifyGroupId" class="report-input" style="width:180px;" maxlength="15" placeholder="输入 QQ 群号（添加后清空）" />
+            <input type="text" id="inAddNotifyGroupName" class="report-input" style="width:185px;" maxlength="48" placeholder="群备注名（可选，如 方舟群）" />
+            <button type="button" class="btn-sm btn-primary" id="btnAddNotifyGroup">＋ 添加群</button>
+          </div>
           <div id="snowGroupChips" class="chip-row" style="display:none;"></div>
         </div>
 
