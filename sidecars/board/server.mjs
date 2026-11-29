@@ -1220,6 +1220,9 @@ const server = http.createServer(async (req, res) => {
       if (body.groupIds !== undefined) {
         cfg.groupIds = parseGroupIdsInput(body.groupIds);
       }
+      if (body.hiddenSnowGroups !== undefined) {
+        cfg.hiddenSnowGroups = parseGroupIdsInput(body.hiddenSnowGroups);
+      }
       saveNotifyState(cfg);
       if (body.groupIds !== undefined) {
         syncGroupProfilesFromNotify(cfg.groupIds, body.groupNameMap || {});

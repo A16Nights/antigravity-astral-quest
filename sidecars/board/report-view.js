@@ -170,27 +170,43 @@ function renderGroupSelectorCard(groupEntries, activeEntry, groupNotifyOn) {
       </div>
 
       ${REPORT_UI.snowGroupsErr ? `<div class="mon-hint" style="color:#fda4af;">⚠ ${esc(REPORT_UI.snowGroupsErr)}</div>` : ""}
-      ${snowList ? `
+      ${snowList ? (() => {
+        const hiddenArr = Array.isArray(STATE?.notify?.hiddenSnowGroups) ? STATE.notify.hiddenSnowGroups : [];
+        const hiddenSet = new Set(hiddenArr.map(String));
+        const visibleSnow = snowList.filter((g) => existingSet.has(g.groupId) || !hiddenSet.has(g.groupId));
+        const hiddenCnt = snowList.length - visibleSnow.length;
+        return `
         <div style="padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.22);display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span class="mon-hint">本机 SnowLuma 已加入 ${snowList.length} 个 QQ 群（点击任意群即可一键添加或切换过去单独设置）：</span>
-            <button type="button" class="runs-link-btn" onclick="REPORT_UI.snowGroupsOpen=false;renderReportPage();">收起</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="mon-hint">本机 SnowLuma 已加群候选（蓝色 ✓ 已添加，灰色 ＋ 未添加；点 ✕ 可隐藏不常用群）：</span>
+            <div style="display:flex;gap:10px;align-items:center;">
+              ${hiddenCnt > 0 ? `<button type="button" class="runs-link-btn" onclick="restoreHiddenSnowGroups()">↺ 恢复已隐藏 (${hiddenCnt})</button>` : ""}
+              <button type="button" class="runs-link-btn" onclick="REPORT_UI.snowGroupsOpen=false;renderReportPage();">收起</button>
+            </div>
           </div>
           <div class="chip-row">
-            ${snowList.length
-              ? snowList.map((g) => {
+            ${visibleSnow.length
+              ? visibleSnow.map((g) => {
                   const added = existingSet.has(g.groupId);
-                  return `<button type="button" class="chip-btn ${added ? "active" : ""}" ${REPORT_UI.busy ? "disabled" : ""}
-                                  onclick="pickSnowGroupForReport('${esc(g.groupId)}', '${esc((g.groupName || "").replace(/'/g, "\\'"))}')"
-                                  title="群号 ${esc(g.groupId)}（${g.memberCount || 0} 人）">
-                            ${added ? "✓ " : "＋ "}${esc(g.groupName || g.groupId)} (${esc(maskGidShort(g.groupId))})
-                          </button>`;
+                  const safeName = String(g.groupName || "").replace(/'/g, "\\'");
+                  return `
+                    <span style="display:inline-flex;align-items:center;border-radius:999px;border:1px solid ${added ? "rgba(56,189,248,0.55)" : "rgba(255,255,255,0.12)"};background:${added ? "rgba(56,189,248,0.16)" : "rgba(255,255,255,0.04)"};overflow:hidden;">
+                      <button type="button" ${REPORT_UI.busy ? "disabled" : ""}
+                              onclick="pickSnowGroupForReport('${esc(g.groupId)}', '${esc(safeName)}')"
+                              style="border:0;background:transparent;color:${added ? "#e0f2fe" : "#cbd5e1"};padding:4px 9px;font-size:12px;cursor:pointer;"
+                              title="群号 ${esc(g.groupId)}（${g.memberCount || 0} 人）">
+                        ${added ? "✓ " : "＋ "}${esc(g.groupName || g.groupId)} (${esc(maskGidShort(g.groupId))})
+                      </button>
+                      ${!added ? `<button type="button" onclick="hideSnowCandidateGroup('${esc(g.groupId)}', '${esc(safeName)}')"
+                                          style="border:0;border-left:1px solid rgba(255,255,255,0.1);background:transparent;color:#94a3b8;padding:4px 7px;font-size:11px;cursor:pointer;"
+                                          title="从候选列表中隐藏此群">✕</button>` : ""}
+                    </span>`;
                 }).join("")
-              : `<span class="mon-hint">当前机器人账号暂未加入任何 QQ 群。</span>`
+              : `<span class="mon-hint">${snowList.length ? "当前候选群已全部隐藏，可点右上角恢复。" : "当前机器人账号暂未加入任何 QQ 群。"}</span>`
             }
           </div>
-        </div>
-      ` : ""}
+        </div>`;
+      })() : ""}
     </section>
   `;
 }

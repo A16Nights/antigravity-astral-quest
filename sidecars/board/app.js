@@ -2148,6 +2148,44 @@ document.getElementById("btnProbeSnow").onclick = async function () {
   );
 };
 window.SQ_SNOW_GROUPS_CACHE = [];
+window.SQ_NOTIFY_SNOW_OPEN = false;
+
+function getHiddenSnowGroupSet() {
+  const arr = Array.isArray(STATE?.notify?.hiddenSnowGroups) ? STATE.notify.hiddenSnowGroups : [];
+  return new Set(arr.map((x) => String(x || "").trim()).filter((x) => /^\d{5,13}$/.test(x)));
+}
+
+window.hideSnowCandidateGroup = async function hideSnowCandidateGroup(gid, gname = "") {
+  const cleanGid = String(gid || "").trim();
+  if (!/^\d{5,13}$/.test(cleanGid)) return;
+  const set = getHiddenSnowGroupSet();
+  set.add(cleanGid);
+  try {
+    const r = await api("/api/notify/save", {
+      method: "POST",
+      body: JSON.stringify({ hiddenSnowGroups: Array.from(set) })
+    });
+    if (r.notify) STATE.notify = r.notify;
+    renderAll();
+    toast(`已隐藏候选群「${gname || cleanGid}」（可随时恢复）`, "info");
+  } catch (e) {
+    toast("隐藏失败: " + e.message, "err");
+  }
+};
+
+window.restoreHiddenSnowGroups = async function restoreHiddenSnowGroups() {
+  try {
+    const r = await api("/api/notify/save", {
+      method: "POST",
+      body: JSON.stringify({ hiddenSnowGroups: [] })
+    });
+    if (r.notify) STATE.notify = r.notify;
+    renderAll();
+    toast("已恢复全部隐藏的候选群~", "ok");
+  } catch (e) {
+    toast("恢复失败: " + e.message, "err");
+  }
+};
 
 function getConfiguredGroupEntries() {
   const profiles = Array.isArray(STATE?.report?.groupProfiles) ? STATE.report.groupProfiles : [];
@@ -2196,18 +2234,52 @@ window.renderSnowGroupChips = function renderSnowGroupChips() {
   const wrap = document.getElementById("snowGroupChips");
   if (!wrap) return;
   const cache = Array.isArray(window.SQ_SNOW_GROUPS_CACHE) ? window.SQ_SNOW_GROUPS_CACHE : [];
-  if (!cache.length) {
+  if (!window.SQ_NOTIFY_SNOW_OPEN || !cache.length) {
     wrap.style.display = "none";
     wrap.innerHTML = "";
     return;
   }
   const picked = getConfiguredGroupIdSet();
+  const hiddenSet = getHiddenSnowGroupSet();
+  const visible = cache.filter((g) => picked.has(g.groupId) || !hiddenSet.has(g.groupId));
+  const hiddenCount = cache.length - visible.length;
+
   wrap.style.display = "flex";
-  wrap.innerHTML = cache.map((g) => {
-    const on = picked.has(g.groupId);
-    const safeName = String(g.groupName || "").replace(/'/g, "\\'");
-    return `<button type="button" class="chip-btn ${on ? "active" : ""}" onclick="toggleSnowGroupId('${esc(g.groupId)}', '${esc(safeName)}')" title="群号：${esc(g.groupId)}${g.memberCount ? ` · ${g.memberCount}人` : ""}">${on ? "✓ " : "＋ "}${esc(g.groupName)} (${esc(g.groupId)})</button>`;
-  }).join("");
+  wrap.style.flexDirection = "column";
+  wrap.style.gap = "8px";
+  wrap.style.padding = "10px 12px";
+  wrap.style.borderRadius = "10px";
+  wrap.style.background = "rgba(15,23,42,0.55)";
+  wrap.style.border = "1px solid rgba(56,189,248,0.22)";
+
+  wrap.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="muted-sm">本机 SnowLuma 已加群候选（蓝色 ✓ 已启用日报，灰色 ＋ 未启用；点 ✕ 可隐藏不常用群）：</span>
+      <div style="display:flex;gap:10px;align-items:center;">
+        ${hiddenCount > 0 ? `<button type="button" class="runs-link-btn" onclick="restoreHiddenSnowGroups()">↺ 恢复已隐藏 (${hiddenCount})</button>` : ""}
+        <button type="button" class="runs-link-btn" onclick="window.SQ_NOTIFY_SNOW_OPEN=false;renderSnowGroupChips();">收起</button>
+      </div>
+    </div>
+    <div class="chip-row">
+      ${visible.length
+        ? visible.map((g) => {
+            const on = picked.has(g.groupId);
+            const safeName = String(g.groupName || "").replace(/'/g, "\\'");
+            return `
+              <span style="display:inline-flex;align-items:center;border-radius:999px;border:1px solid ${on ? "rgba(56,189,248,0.55)" : "rgba(255,255,255,0.12)"};background:${on ? "rgba(56,189,248,0.16)" : "rgba(255,255,255,0.04)"};overflow:hidden;">
+                <button type="button" onclick="toggleSnowGroupId('${esc(g.groupId)}', '${esc(safeName)}')"
+                        style="border:0;background:transparent;color:${on ? "#e0f2fe" : "#cbd5e1"};padding:4px 9px;font-size:12px;cursor:pointer;"
+                        title="群号：${esc(g.groupId)}${g.memberCount ? ` · ${g.memberCount}人` : ""}">${on ? "✓ " : "＋ "}${esc(g.groupName)} (${esc(g.groupId)})</button>
+                ${!on ? `<button type="button" onclick="hideSnowCandidateGroup('${esc(g.groupId)}', '${esc(safeName)}')"
+                                style="border:0;border-left:1px solid rgba(255,255,255,0.1);background:transparent;color:#94a3b8;padding:4px 7px;font-size:11px;cursor:pointer;"
+                                title="从候选列表中隐藏此群">✕</button>` : ""}
+              </span>
+            `;
+          }).join("")
+        : `<span class="muted-sm">当前候选群已全部隐藏，可点右上角「恢复已隐藏」。</span>`
+      }
+    </div>
+  `;
 };
 
 window.addNotifyGroupFromInput = async function addNotifyGroupFromInput() {
@@ -2305,6 +2377,7 @@ if (btnFetchGroups) {
           return false;
         }
         window.SQ_SNOW_GROUPS_CACHE = Array.isArray(r.groups) ? r.groups : [];
+        window.SQ_NOTIFY_SNOW_OPEN = true;
         if (r.report) STATE.report = r.report;
         renderAll();
         return { __okToast: `已读取 ${window.SQ_SNOW_GROUPS_CACHE.length} 个已加 QQ 群，点击即可添加或取消~` };
