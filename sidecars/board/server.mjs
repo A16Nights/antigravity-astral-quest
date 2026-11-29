@@ -64,7 +64,7 @@ import {
   readConversationPreview
 } from "../../lib/agy-bridge.mjs";
 import { questRunner, DEFAULT_PRELAUNCH_CLEANUP } from "../../lib/runner.mjs";
-import { getReportOverview, saveReportState, sendDailyReportNow, startReportScheduler } from "../../lib/report.mjs";
+import { getReportOverview, saveReportState, sendDailyReportNow, renderDailyReportImage, startReportScheduler } from "../../lib/report.mjs";
 import { getPlansOverview, savePlan, deletePlan, getPlansState, startPipelineScheduler, inferScriptInputMode } from "../../lib/pipelines.mjs";
 import { inspectScriptEngine, saveScriptSection, restoreScriptBackup } from "../../lib/script-adapters.mjs";
 import { buildAllEffectiveWorkflows } from "../../lib/workflow-overview.mjs";
@@ -893,6 +893,18 @@ const server = http.createServer(async (req, res) => {
     // 每日活动日报（1:1 还原 ReportPage + SnowLuma QQ 推送）
     if (req.method === "GET" && pathname === "/api/report") {
       return sendJson(res, 200, { ok: true, report: getReportOverview() });
+    }
+    if (req.method === "GET" && pathname === "/api/report/preview-image") {
+      const target = url.searchParams.get("target") === "group" ? "group" : "personal";
+      const rendered = await renderDailyReportImage({ target });
+      if (!rendered.ok || !rendered.filePath || !fs.existsSync(rendered.filePath)) {
+        return sendJson(res, 500, { ok: false, error: rendered.error || "生成日报图片失败" });
+      }
+      res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "no-store"
+      });
+      return res.end(fs.readFileSync(rendered.filePath));
     }
     if (req.method === "POST" && pathname === "/api/report/settings") {
       const body = await readBody(req);

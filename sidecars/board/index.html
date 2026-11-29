@@ -243,16 +243,16 @@
   <div class="mg-body" id="monitorPolicyModalBody"></div>
 </dialog>
 
-<dialog class="dlg-more-games" id="pluginVersionModal" style="max-width:440px;">
-  <div class="mg-header">
+<div class="ver-popover" id="pluginVersionPopover" role="dialog" aria-label="星辉委托板版本信息" hidden>
+  <div class="ver-pop-head">
     <div>
-      <h3 class="mg-title">星辉委托板 · AstralQuest</h3>
-      <div class="mg-sub" id="pluginVersionSub">当前版本读取中...</div>
+      <div class="ver-pop-title">星辉委托板 · AstralQuest</div>
+      <div class="ver-pop-sub" id="pluginVersionSub">当前版本读取中...</div>
     </div>
-    <button class="mg-close-btn" onclick="document.getElementById('pluginVersionModal').close()" title="关闭">✕</button>
+    <button type="button" class="ver-pop-close" id="btnCloseVersionPop" title="关闭">✕</button>
   </div>
-  <div class="mg-body" id="pluginVersionBody" style="display:flex;flex-direction:column;gap:12px;"></div>
-</dialog>
+  <div class="ver-pop-body" id="pluginVersionBody"></div>
+</div>
 
 <div class="toast" id="toast"></div>
 <script src="/app.js{{TOKEN_QS}}"></script>

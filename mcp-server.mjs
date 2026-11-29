@@ -8,6 +8,7 @@ import {
 import { checkAllGamesUpdates, checkGameUpdate } from "./lib/version-check.mjs";
 import { listCalendarActivities, refreshCalendarFromSra } from "./lib/calendar.mjs";
 import { probeSnowLuma, sendQQNotify, sendQQGroupNotify } from "./lib/snowluma.mjs";
+import { renderReportCardPng } from "./lib/report-image.mjs";
 import { questRunner } from "./lib/runner.mjs";
 
 const PROTOCOL_VERSION = "2024-11-05";
@@ -140,6 +141,8 @@ const TOOLS = [
       properties: {
         action: { type: "string", enum: ["probe", "send", "send_group"], description: "probe 探活，send 发送私聊消息，send_group 发送群消息" },
         message: { type: "string", description: "send / send_group 时要发送的消息正文" },
+        asImage: { type: "boolean", description: "可选：是否将消息自动渲染为深色日报长图卡片发送（避免活动过多刷屏），默认 false" },
+        title: { type: "string", description: "可选：asImage=true 时的卡片标题" },
         targetQQ: { type: "string", description: "可选接收 QQ 号，默认读插件配置中的 ownerQQ" },
         groupId: { type: "string", description: "可选接收 QQ 群号（多个用逗号分隔），不填则使用配置中全部群日报目标群" }
       },
@@ -273,12 +276,34 @@ async function handleToolCall(name, args = {}) {
       }
       if (act === "send") {
         if (!args.message) throw new Error("send 需要提供 message");
-        const res = await sendQQNotify(args.message, { targetQQ: args.targetQQ || "" });
+        let opts = { targetQQ: args.targetQQ || "" };
+        if (args.asImage) {
+          const rendered = await renderReportCardPng({
+            channel: "personal",
+            title: args.title || "今日活动日报",
+            text: args.message
+          });
+          if (rendered.ok && rendered.base64) {
+            opts = { ...opts, imageBase64: rendered.base64, imageOnly: true };
+          }
+        }
+        const res = await sendQQNotify(args.message, opts);
         return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
       }
       if (act === "send_group") {
         if (!args.message) throw new Error("send_group 需要提供 message");
-        const res = await sendQQGroupNotify(args.message, { groupIds: args.groupId || null });
+        let opts = { groupIds: args.groupId || null };
+        if (args.asImage) {
+          const rendered = await renderReportCardPng({
+            channel: "group",
+            title: args.title || "今日二游活动群日报",
+            text: args.message
+          });
+          if (rendered.ok && rendered.base64) {
+            opts = { ...opts, imageBase64: rendered.base64, imageOnly: true };
+          }
+        }
+        const res = await sendQQGroupNotify(args.message, opts);
         return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }] };
       }
       throw new Error(`未知 action: ${act}`);

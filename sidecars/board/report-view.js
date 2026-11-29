@@ -2,6 +2,8 @@
 
 const REPORT_UI = {
   channel: "personal", // personal | group
+  previewMode: "auto", // auto | text | image
+  imgRev: Date.now(),
   busy: false,
   sentBanner: ""
 };
@@ -84,7 +86,18 @@ function renderReportPreviewHtml(title, text, customHeader = "") {
 
 window.switchReportChannel = (ch) => {
   REPORT_UI.channel = ch === "group" ? "group" : "personal";
+  REPORT_UI.previewMode = "auto";
+  REPORT_UI.imgRev = Date.now();
   REPORT_UI.sentBanner = "";
+  renderReportPage();
+};
+
+window.toggleReportPreviewMode = () => {
+  const isGroup = REPORT_UI.channel === "group";
+  const s = isGroup ? (STATE?.report?.settings?.group || {}) : (STATE?.report?.settings || {});
+  const showingImg = REPORT_UI.previewMode === "image" || (REPORT_UI.previewMode === "auto" && Boolean(s.sendAsImage));
+  REPORT_UI.previewMode = showingImg ? "text" : "image";
+  if (!showingImg) REPORT_UI.imgRev = Date.now();
   renderReportPage();
 };
 
@@ -229,6 +242,12 @@ window.renderReportPage = function renderReportPage() {
               <span>开启「剩余 1 天紧急通知」<span class="mon-hint">（剩余 ≤ 1 天的活动红色高亮并置顶紧急提醒）</span></span>
             </label>
 
+            <label class="mon-check">
+              <input type="checkbox" ${s.sendAsImage ? "checked" : ""} ${REPORT_UI.busy ? "disabled" : ""}
+                     onchange="saveReportChannelPatch(${chArg}, { sendAsImage: this.checked })" />
+              <span>🖼️ 使用图片卡片方式发送<span class="mon-hint">（活动较多时自动生成紧凑深色长图发出，避免长文字刷屏；渲染异常时自动回退文字）</span></span>
+            </label>
+
             <div class="report-field-row">
               <div class="report-field">
                 <span class="report-field-title">${isGroup ? "群日报" : "个人日报"}发送时间（独立定时）</span>
@@ -335,20 +354,34 @@ window.renderReportPage = function renderReportPage() {
             </div>
           </section>
 
+          ${(() => {
+            const showImg = REPORT_UI.previewMode === "image" || (REPORT_UI.previewMode === "auto" && Boolean(s.sendAsImage));
+            const imgQs = `target=${isGroup ? "group" : "personal"}&t=${REPORT_UI.imgRev}${typeof URL_TOKEN !== "undefined" && URL_TOKEN ? `&token=${encodeURIComponent(URL_TOKEN)}` : ""}`;
+            const imgUrl = `/api/report/preview-image?${imgQs}`;
+            return `
           <section class="runs-card">
             <div class="runs-card-head">
               <div>
-                <h3>${isGroup ? "👥 今日 QQ 群日报预览" : "👤 今日个人日报预览"}</h3>
-                <p class="runs-card-sub">${s.ai ? `完整列表（0 Token 本地生成）。发送时交给${esc(window.getAgentName())}挑近期重点总结，不可用时自动发这份。` : `纯本地免费生成，发到${isGroup ? " QQ 群" : "你个人 QQ "}的就是这份。`}</p>
+                <h3>${isGroup ? "👥 今日 QQ 群日报预览" : "👤 今日个人日报预览"}${s.sendAsImage ? ` <span class="r-badge ok" style="margin-left:6px;vertical-align:middle;">图片模式</span>` : ""}</h3>
+                <p class="runs-card-sub">${s.ai
+                  ? `完整列表（0 Token 本地生成）。发送时交给${esc(window.getAgentName())}挑近期重点总结${s.sendAsImage ? "并转成图片卡片发送" : ""}，不可用时自动发这份。`
+                  : `纯本地免费生成，发到${isGroup ? " QQ 群" : "你个人 QQ "}的就是这份${s.sendAsImage ? "（将以右侧图片卡片发出）" : ""}。`}</p>
               </div>
               <div class="runs-key-actions">
+                <button class="runs-btn" onclick="toggleReportPreviewMode()">${showImg ? "📝 切回文字预览" : "🖼️ 预览图片效果"}</button>
                 <button class="runs-btn" data-fb-key="report-copy" onclick="copyReportPreview(this)">📋 复制日报</button>
-                <button class="btn-primary btn-sm" data-fb-key="report-send" ${REPORT_UI.busy ? "disabled" : ""} onclick="sendReportNow(this, ${chArg})">✉ ${REPORT_UI.busy ? "发送中..." : (isGroup ? "现在发送到 QQ 群" : "现在发送到个人 QQ")}</button>
+                <button class="btn-primary btn-sm" data-fb-key="report-send" ${REPORT_UI.busy ? "disabled" : ""} onclick="sendReportNow(this, ${chArg})">✉ ${REPORT_UI.busy ? "发送中..." : (isGroup ? (s.sendAsImage ? "现在发图片到 QQ 群" : "现在发送到 QQ 群") : (s.sendAsImage ? "现在发图片到个人 QQ" : "现在发送到个人 QQ"))}</button>
               </div>
             </div>
             ${REPORT_UI.sentBanner ? `<div class="runs-notice-info">${esc(REPORT_UI.sentBanner)}</div>` : ""}
-            <div class="report-preview">${renderReportPreviewHtml(preview.title, preview.text, preview.customHeader || "")}</div>
-          </section>
+            ${showImg
+              ? `<div style="border-radius:12px;overflow:hidden;border:1px solid rgba(56,189,248,0.22);background:#0a1120;padding:10px;text-align:center;">
+                   <img src="${esc(imgUrl)}" alt="每日日报图片预览" style="max-width:100%;height:auto;border-radius:8px;display:block;margin:0 auto;box-shadow:0 8px 28px rgba(0,0,0,0.45);"
+                        onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'mon-hint',textContent:'图片预览生成失败，请先点击右上角「↻ 刷新页面」重载后端接口，或切换文字预览。'}))" />
+                 </div>`
+              : `<div class="report-preview">${renderReportPreviewHtml(preview.title, preview.text, preview.customHeader || "")}</div>`}
+          </section>`;
+          })()}
 
           ${lastText ? `
             <section class="runs-card">
@@ -376,6 +409,10 @@ window.saveReportPatch = async (patch) => {
   try {
     const r = await api("/api/report/settings", { method: "POST", body: JSON.stringify(patch) });
     STATE.report = r.report;
+    REPORT_UI.imgRev = Date.now();
+    if (patch?.sendAsImage === true || patch?.group?.sendAsImage === true) {
+      REPORT_UI.previewMode = "auto";
+    }
     renderAll();
     toast("日报设置已保存");
   } catch (e) {
@@ -408,6 +445,7 @@ window.refreshReportPreview = async (btn) => {
     async () => {
       const r = await api("/api/report");
       STATE.report = r.report;
+      REPORT_UI.imgRev = Date.now();
       renderReportPage();
     }
   );

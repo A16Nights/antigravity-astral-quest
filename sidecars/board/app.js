@@ -2416,36 +2416,70 @@ function syncPluginVersionBadge() {
   if (btn) btn.textContent = `v${getCurrentPluginVersion()}`;
 }
 
-window.openPluginVersionModal = function openPluginVersionModal() {
-  const dlg = document.getElementById("pluginVersionModal");
+function positionPluginVersionPopover() {
+  const pop = document.getElementById("pluginVersionPopover");
+  const btn = document.getElementById("btnPluginVersion");
+  if (!pop || !btn || pop.hidden) return;
+  const br = btn.getBoundingClientRect();
+  const popW = pop.offsetWidth || Math.min(372, window.innerWidth - 24);
+  const margin = 12;
+  const centerX = br.left + br.width / 2;
+  let left = Math.round(centerX - popW / 2);
+  if (left < margin) left = margin;
+  if (left + popW > window.innerWidth - margin) {
+    left = Math.max(margin, window.innerWidth - margin - popW);
+  }
+  const top = Math.round(br.bottom + 10);
+  const arrowLeft = Math.max(18, Math.min(popW - 18, Math.round(centerX - left)));
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+  pop.style.setProperty("--arrow-left", `${arrowLeft}px`);
+}
+
+window.closePluginVersionPopover = function closePluginVersionPopover() {
+  const pop = document.getElementById("pluginVersionPopover");
+  const btn = document.getElementById("btnPluginVersion");
+  if (pop) pop.hidden = true;
+  if (btn) btn.classList.remove("is-open");
+};
+
+window.openPluginVersionModal = function openPluginVersionModal(forceOpen = false) {
+  const pop = document.getElementById("pluginVersionPopover");
   const sub = document.getElementById("pluginVersionSub");
   const body = document.getElementById("pluginVersionBody");
-  if (!dlg || !body) return;
+  const btn = document.getElementById("btnPluginVersion");
+  if (!pop || !body) return;
+  if (!forceOpen && !pop.hidden) {
+    window.closePluginVersionPopover();
+    return;
+  }
   const ver = getCurrentPluginVersion();
   const gameCnt = (STATE?.games?.games || []).length;
   const calCnt = (STATE?.calendar?.activities || []).length;
   if (sub) sub.textContent = `当前版本 v${ver}`;
   body.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
-      <div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);">
+      <div style="padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid var(--border);">
         <div style="font-size:11px;color:var(--muted);">插件版本</div>
         <div style="font-size:15px;font-weight:700;color:#8ce1fc;margin-top:2px;">v${esc(ver)}</div>
       </div>
-      <div style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);">
+      <div style="padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid var(--border);">
         <div style="font-size:11px;color:var(--muted);">已管理数据</div>
-        <div style="font-size:13.5px;font-weight:600;color:var(--text);margin-top:3px;">${gameCnt} 款脚本 · ${calCnt} 条活动</div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);margin-top:3px;">${gameCnt} 款脚本 · ${calCnt} 条活动</div>
       </div>
     </div>
-    <div style="padding:9px 11px;border-radius:9px;background:rgba(0,0,0,0.22);border:1px solid var(--border);font-size:11.5px;color:var(--muted);word-break:break-all;">
+    <div style="padding:8px 10px;border-radius:9px;background:rgba(0,0,0,0.24);border:1px solid var(--border);font-size:11px;color:var(--muted);word-break:break-all;">
       数据目录：<code>${esc(STATE?.dataDir || "~/.gemini/sweetquest")}</code>
     </div>
-    <div id="pluginUpdateStatus" style="font-size:12px;color:var(--muted);min-height:18px;"></div>
+    <div id="pluginUpdateStatus" style="font-size:12px;color:var(--muted);min-height:16px;"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button type="button" class="btn-sm" id="btnCheckPluginUpdate" data-fb-key="plugin-check-upd" onclick="checkPluginSelfUpdate(this)">↻ 检查更新</button>
-      <button type="button" class="btn-primary btn-sm" onclick="document.getElementById('pluginVersionModal').close()">知道了</button>
+      <button type="button" class="btn-primary btn-sm" onclick="closePluginVersionPopover()">收起</button>
     </div>
   `;
-  if (!dlg.open) dlg.showModal();
+  pop.hidden = false;
+  if (btn) btn.classList.add("is-open");
+  requestAnimationFrame(positionPluginVersionPopover);
 };
 
 window.checkPluginSelfUpdate = async function checkPluginSelfUpdate(btn = null) {
@@ -2474,8 +2508,26 @@ window.checkPluginSelfUpdate = async function checkPluginSelfUpdate(btn = null) 
 
 const btnPluginVersionEl = document.getElementById("btnPluginVersion");
 if (btnPluginVersionEl) {
-  btnPluginVersionEl.onclick = () => window.openPluginVersionModal();
+  btnPluginVersionEl.onclick = (e) => {
+    e.stopPropagation();
+    window.openPluginVersionModal();
+  };
 }
+const btnCloseVersionPopEl = document.getElementById("btnCloseVersionPop");
+if (btnCloseVersionPopEl) {
+  btnCloseVersionPopEl.onclick = () => window.closePluginVersionPopover();
+}
+document.addEventListener("click", (e) => {
+  const pop = document.getElementById("pluginVersionPopover");
+  const btn = document.getElementById("btnPluginVersion");
+  if (!pop || pop.hidden) return;
+  if (pop.contains(e.target) || (btn && btn.contains(e.target))) return;
+  window.closePluginVersionPopover();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") window.closePluginVersionPopover();
+});
+window.addEventListener("resize", positionPluginVersionPopover);
 
 async function bootstrap() {
   try {
