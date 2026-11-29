@@ -1875,9 +1875,14 @@ function renderGameStallSelect(val) {
   if (!wrap) return;
   const cur = String(val || "15");
   const base = [
-    { value: "5", label: "5 分钟" },
+    { value: "2", label: "2 分钟" },
+    { value: "3", label: "3 分钟" },
+    { value: "4", label: "4 分钟" },
+    { value: "5", label: "5 分钟", tag: "默认", tagKind: "is-def" },
+    { value: "6", label: "6 分钟" },
+    { value: "8", label: "8 分钟" },
     { value: "10", label: "10 分钟" },
-    { value: "15", label: "15 分钟", tag: "默认", tagKind: "is-def" },
+    { value: "15", label: "15 分钟" },
     { value: "20", label: "20 分钟" },
     { value: "30", label: "30 分钟" },
     { value: "45", label: "45 分钟" },

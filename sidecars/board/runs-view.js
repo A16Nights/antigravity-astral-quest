@@ -187,14 +187,15 @@ window.renderMonitorSettingsInnerHtml = function renderMonitorSettingsInnerHtml(
               const curSec = String(Number(s.defaultStallSeconds) || 0);
               const baseOpts = [
                 { value: "0", label: "不检测（0 秒）" },
+                { value: "120", label: "2 分钟（120 秒）" },
                 { value: "180", label: "3 分钟（180 秒）" },
-                { value: "300", label: "5 分钟（300 秒）" },
+                { value: "240", label: "4 分钟（240 秒）" },
+                { value: "300", label: "5 分钟（300 秒）", tag: "默认", tagKind: "is-def" },
+                { value: "360", label: "6 分钟（360 秒）" },
                 { value: "600", label: "10 分钟（600 秒）" },
-                { value: "900", label: "15 分钟（900 秒）", tag: "默认", tagKind: "is-def" },
+                { value: "900", label: "15 分钟（900 秒）" },
                 { value: "1200", label: "20 分钟（1200 秒）" },
-                { value: "1800", label: "30 分钟（1800 秒）" },
-                { value: "2700", label: "45 分钟（2700 秒）" },
-                { value: "3600", label: "60 分钟（3600 秒）" }
+                { value: "1800", label: "30 分钟（1800 秒）" }
               ];
               const opts = baseOpts.some((o) => o.value === curSec)
                 ? baseOpts
@@ -204,7 +205,7 @@ window.renderMonitorSettingsInnerHtml = function renderMonitorSettingsInnerHtml(
                 : "";
             })()}
           </div>
-          <p class="mon-hint" style="margin-top:5px;">每个脚本会从自己跑成功的记录里自动学习：卡住时间取最近几次里最长安静时间的 1.5 倍（不低于上面的默认值）。</p>
+          <p class="mon-hint" style="margin-top:5px;">每个脚本会从成功记录里按最长安静时间的 2.5 倍自动学习（保底 3 分钟）；手动或 Agent 设定的专属阈值不会被覆盖。</p>
         </div>
 
         ${stallEntries.length ? `
@@ -255,6 +256,14 @@ window.renderMonitorSettingsInnerHtml = function renderMonitorSettingsInnerHtml(
             </div>
           </div>
           ${typeof window.renderSceneModelSelectHtml === "function" ? window.renderSceneModelSelectHtml("intervene", { idSuffix: "monPolicy", title: `${aName}异常干预专用模型` }) : ""}
+          <label class="mon-check" style="margin-top:8px;">
+            <input type="checkbox" ${s.waitInterventionInPipeline !== false ? "checked" : ""} onchange="saveMonitorSettingPatch({ waitInterventionInPipeline: this.checked })" />
+            <span>巡航中途唤醒${esc(aName)}处理时，先暂停推进下一项（最多等 ${Math.max(1, Math.round((Number(s.interventionWaitMaxSeconds) || 300) / 60))} 分钟），避免与下一款游戏抢焦点</span>
+          </label>
+          <label class="mon-check">
+            <input type="checkbox" ${s.cleanupOnFailure !== false ? "checked" : ""} onchange="saveMonitorSettingPatch({ cleanupOnFailure: this.checked })" />
+            <span>游戏失败或卡住后，切换下一项前自动清理本游戏残留客户端与脚本进程（防止大型游戏双开爆显存）</span>
+          </label>
         </div>
 
         <div>
@@ -490,6 +499,22 @@ window.renderRunsPage = function renderRunsPage() {
     `
     : "";
 
+  const waitingIv = STATE?.runner?.waitingIntervention || null;
+  const waitingBannerHtml = waitingIv
+    ? `
+      <section class="runs-card" style="border-color:rgba(250,204,21,0.45);background:rgba(250,204,21,0.08);">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="r-badge warn">⏳ 巡航等待中</span>
+          <span style="font-size:13px;color:#f6f8fc;">
+            正在等待${esc(window.getAgentName())}处理「<strong>${esc(waitingIv.scriptName || waitingIv.scriptId)}</strong>」（上限 ${Math.max(1, Math.round((Number(waitingIv.maxWaitSec) || 300) / 60))} 分钟），处理完会自动清理残留进程再继续下一款游戏
+          </span>
+          <span class="runs-spacer"></span>
+          <button class="runs-btn primary" data-fb-key="skip-wait-runner" onclick="skipRunnerWait(this)">⏭ 跳过等待，继续下一项</button>
+        </div>
+      </section>
+    `
+    : "";
+
   const openIncCardHtml = openIncidents.length > 0
     ? `
       <section class="runs-card">
@@ -547,6 +572,7 @@ window.renderRunsPage = function renderRunsPage() {
 
         <div class="runs-detail">
           <div class="runs-detail-inner">
+            ${waitingBannerHtml}
             ${RUNS_UI.showSettings ? renderMonitorSettingsHtml() : ""}
             ${openIncCardHtml}
             ${emptyHtml}
@@ -560,6 +586,17 @@ window.renderRunsPage = function renderRunsPage() {
 };
 
 // ==================== 运行监控交互动作 ====================
+window.skipRunnerWait = async (btnEl) => {
+  try {
+    const r = await api("/api/runner/skip-wait", { method: "POST", body: "{}" });
+    if (r?.runner) STATE.runner = r.runner;
+    renderRunsPage();
+    if (typeof window.toast === "function") window.toast("已跳过等待，巡航即将继续下一项~");
+  } catch (err) {
+    if (typeof window.toast === "function") window.toast("跳过失败：" + (err?.message || err), true);
+  }
+};
+
 window.selectRunItem = (runId) => {
   RUNS_UI.selectedId = runId;
   RUNS_UI.logFilter = "";

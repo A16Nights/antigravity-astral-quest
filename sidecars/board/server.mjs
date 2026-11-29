@@ -775,7 +775,7 @@ const server = http.createServer(async (req, res) => {
         runLast: Boolean(body.runLast),
         inputMode: ["adb", "desktop", "window"].includes(body.inputMode) ? body.inputMode : inferScriptInputMode(base),
         preLaunchNote: String(body.preLaunchNote ?? base.preLaunchNote ?? "").trim(),
-        stallMinutes: Math.max(3, Number(body.stallMinutes || base.stallMinutes || 15))
+        stallMinutes: Math.max(2, Number(body.stallMinutes || base.stallMinutes || 5))
       };
       if (idx >= 0) st.games[idx] = next;
       else st.games.push(next);
@@ -948,6 +948,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && pathname === "/api/runner/stop") {
       const snap = await questRunner.stop();
+      return sendJson(res, 200, { ok: true, runner: snap });
+    }
+    if (req.method === "POST" && pathname === "/api/runner/skip-wait") {
+      const snap = questRunner.skipInterventionWait();
       return sendJson(res, 200, { ok: true, runner: snap });
     }
 
