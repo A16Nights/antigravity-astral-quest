@@ -250,7 +250,7 @@ window.sqOpenExternalUrl = async function sqOpenExternalUrl(url, triggerEl = nul
   }
 };
 
-// 全局接管全站所有外部 http(s) <a> 链接点击，穿透 MCP App / Electron iframe 沙箱限制
+// 全局接管全站所有外部 http(s) <a> 链接点击，使用捕获阶段避免被内层容器 stopPropagation() 截断，穿透 MCP App / Electron iframe 沙箱限制
 document.addEventListener("click", (ev) => {
   const link = ev.target?.closest?.("a[href]");
   if (!link) return;
@@ -260,7 +260,7 @@ document.addEventListener("click", (ev) => {
   ev.stopPropagation();
   const innerBtn = link.querySelector("button");
   window.sqOpenExternalUrl(href, innerBtn || link);
-});
+}, true);
 
 function esc(s) {
   return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

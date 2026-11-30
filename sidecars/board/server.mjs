@@ -1438,6 +1438,14 @@ server.listen(PORT, HOST, () => {
     ? `http://${HOST}:${actualPort}/?token=${encodeURIComponent(TOKEN)}`
     : `http://${HOST}:${actualPort}/`;
   writeRuntimeInfo({ port: actualPort, url: fullUrl, token: TOKEN });
+  try {
+    const recRes = questRunner.reconcileStaleRuns();
+    if (recRes.cleanedRuns > 0 || recRes.cleanedGames > 0) {
+      console.log(`[sweetquest] Reconciled stale runs on startup: runs=${recRes.cleanedRuns}, games=${recRes.cleanedGames}`);
+    }
+  } catch (err) {
+    console.warn(`[sweetquest] Reconcile stale runs failed:`, err?.message || err);
+  }
   startReportScheduler();
   startPipelineScheduler(questRunner);
   // 异步温和同步一次已有 Antigravity 公告/异常会话，不阻塞启动

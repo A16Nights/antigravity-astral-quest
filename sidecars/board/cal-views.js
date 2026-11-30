@@ -755,7 +755,10 @@
 
           <div class="tl-exp-source-row">
             <span>信息来源</span>
-            <span class="tl-source-pill">${esc(a.source || "本地")}${a.sourceAt ? `<span class="src-meta"> · ${fmtRelativeAgo(a.sourceAt)}</span>` : ""}</span>
+            ${a.url
+              ? `<a class="tl-source-pill" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.source || "本地")}${a.sourceAt ? `<span class="src-meta"> · ${fmtRelativeAgo(a.sourceAt)}</span>` : ""} ↗</a>`
+              : `<span class="tl-source-pill">${esc(a.source || "本地")}${a.sourceAt ? `<span class="src-meta"> · ${fmtRelativeAgo(a.sourceAt)}</span>` : ""}</span>`
+            }
           </div>
 
           <div class="tl-exp-links" style="margin-top:auto;">
