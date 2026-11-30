@@ -2,7 +2,12 @@
   "mcpServers": {
     "sq": {
       "command": "node",
-      "args": ["./mcp-server.mjs"]
+      "args": ["./mcp-server.mjs"],
+      "tools": {
+        "sq_notify_qq": {
+          "eager": true
+        }
+      }
     }
   }
 }
