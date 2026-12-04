@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "sweetquest",
   "displayName": "星辉委托板",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "星辉委托板（AstralQuest · Beta）— 纯原生 Antigravity 多游戏日常调度与活动日历管家：零第三方依赖、5 大游戏脚本引擎配置可视化（自动备份/还原）、自定义巡航工坊（19 种积木 + .NET 找图）、多阶段任意起点续跑、SRA/官方多源活动甘特图与卡池日历、个人与多 QQ 群独立每日日报（支持零依赖 GDI+ 紧凑长图卡片）、自适应卡死监控与防双开双保险、WinRT 画面 OCR 自动跳过，以及异常留档管理与全页会话预览。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

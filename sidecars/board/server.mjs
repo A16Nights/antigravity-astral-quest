@@ -22,7 +22,10 @@ import {
   removePinnedSession,
   listLocalAntigravityProjects,
   writeRuntimeInfo,
-  importFromLegacyDsh
+  importFromLegacyDsh,
+  getSweetquestStorageInfo,
+  migrateSweetquestStorage,
+  resetSweetquestStorage
 } from "../../lib/store.mjs";
 import { monitorManager } from "../../lib/monitor.mjs";
 import {
@@ -372,6 +375,11 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
       return res.end(js);
     }
+    if (req.method === "GET" && pathname === "/storage-card.js") {
+      const js = fs.readFileSync(path.join(__dirname, "storage-card.js"), "utf8");
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(js);
+    }
 
     // 本地上传的自定义横幅与活动封面图
     if (req.method === "GET" && pathname.startsWith("/api/media/")) {
@@ -408,6 +416,35 @@ const server = http.createServer(async (req, res) => {
       sseClients.add(res);
       req.on("close", () => sseClients.delete(res));
       return;
+    }
+
+    // 存储路径管理与一键迁移
+    if (req.method === "GET" && pathname === "/api/storage") {
+      return sendJson(res, 200, { ok: true, ...getSweetquestStorageInfo() });
+    }
+    if (req.method === "POST" && pathname === "/api/storage/migrate") {
+      const body = await readBody(req);
+      const result = await migrateSweetquestStorage({
+        targetDir: body.targetDir,
+        migrate: body.migrate !== false
+      });
+      return sendJson(res, 200, result);
+    }
+    if (req.method === "POST" && pathname === "/api/storage/reset") {
+      const body = await readBody(req);
+      const result = await resetSweetquestStorage({
+        migrate: Boolean(body.migrate)
+      });
+      return sendJson(res, 200, result);
+    }
+    if (req.method === "POST" && pathname === "/api/storage/open") {
+      const dir = path.resolve(getSweetquestStorageInfo().currentDir);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      const cmd = process.platform === "win32" ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
+      const ch = spawn(cmd, [dir], { detached: true, stdio: "ignore" });
+      ch.on("error", () => {});
+      ch.unref();
+      return sendJson(res, 200, { ok: true, path: dir });
     }
 
     // 总览数据
@@ -654,7 +691,7 @@ const server = http.createServer(async (req, res) => {
       } else if (/ok-ww|wuthering/.test(sig)) {
         autoMeta.github = "ok-oldking/ok-wuthering-waves";
       } else if (/ok-ef/.test(sig)) {
-        autoMeta.github = "AliceJump/ok-ef";
+        autoMeta.github = "AliceJump/ok-end-field";
       } else if (/ok-gf2/.test(sig)) {
         autoMeta.github = "AliceJump/ok-gf2";
       } else if (/onedragon|zzz|zenless/.test(sig)) {
@@ -714,7 +751,7 @@ const server = http.createServer(async (req, res) => {
         id = `${baseSlug}-${seq++}`;
       }
 
-      // 尝试读取简单版本文件
+      // 尝试读取简单版本文件（含 PyAppify / ok-script 系列的 data/apps/*/app.json）
       let localVersion = "";
       for (const vf of ["package-manifest.json", "interface.json", path.join("resource", "interface.json"), "installed-manifest.json", "version", "version.txt"]) {
         const vp = path.join(rawDir, vf);
@@ -729,6 +766,24 @@ const server = http.createServer(async (req, res) => {
           }
           if (localVersion) break;
         } catch {}
+      }
+      if (!localVersion) {
+        const appsRoot = path.join(rawDir, "data", "apps");
+        if (fs.existsSync(appsRoot)) {
+          try {
+            for (const ent of fs.readdirSync(appsRoot, { withFileTypes: true })) {
+              if (!ent.isDirectory()) continue;
+              const ap = path.join(appsRoot, ent.name, "app.json");
+              if (!fs.existsSync(ap)) continue;
+              const j = JSON.parse(fs.readFileSync(ap, "utf8"));
+              const v = String(j?.current_version || j?.app_starting_version || j?.version || "").trim();
+              if (v) {
+                localVersion = v;
+                break;
+              }
+            }
+          } catch {}
+        }
       }
 
       const next = {

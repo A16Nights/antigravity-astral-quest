@@ -1,6 +1,6 @@
 {
   "name": "antigravity-astral-quest",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "AstralQuest (星辉委托板 · Beta) — Native Antigravity multi-game daily automation scheduler, workflow studio, script engine config viewer, and gacha event calendar.",
   "type": "module",
   "license": "MIT",
