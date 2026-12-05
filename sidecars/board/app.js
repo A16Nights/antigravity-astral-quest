@@ -899,6 +899,10 @@ window.pickSqSelect = function pickSqSelect(id, val) {
     if (typeof window.saveMonitorSettingPatch === "function") {
       window.saveMonitorSettingPatch({ interventionsPerDay: Math.max(0, Number(val) || 0) });
     }
+  } else if (id === "monWaitMaxSec") {
+    if (typeof window.saveMonitorSettingPatch === "function") {
+      window.saveMonitorSettingPatch({ interventionWaitMaxSeconds: Math.max(60, Number(val) || 900) });
+    }
   } else if (id === "wfGame") {
     if (typeof window.wfSelectGame === "function") window.wfSelectGame(val);
   } else if (id === "wfOverviewPlan") {
@@ -1235,7 +1239,7 @@ window.sqOpenConversationPreview = async function sqOpenConversationPreview(conv
     dlg.style.cssText = "max-width:760px;width:92vw;max-height:84vh;padding:0;border:1px solid rgba(124,156,255,0.32);border-radius:14px;background:#141824;color:#edf1f7;box-shadow:0 20px 60px rgba(0,0,0,0.65);overflow:hidden;";
     document.body.appendChild(dlg);
     dlg.addEventListener("click", (e) => {
-      if (e.target === dlg) dlg.close();
+      // 禁止点击遮罩误关弹窗（防止框选文字拖出窗口时误关）
     });
   }
   const renderLoading = () => {
@@ -1662,13 +1666,13 @@ function buildSingleGameNoticePrompt(g, sourceHint = "") {
         `执行要求：`,
         `1. **不要从头全网重找来源**，直接从上面列出的已有网页里优先读最实时的一手源（如 B站官号动态 / 官网公告 / Wiki 活动一览），仅在某个网址失效打不开时才补充替换；`,
         `2. 每条活动包含 id、game("${g.id}")、name、kind、startsAt/endsAt（毫秒时间戳）、description、url、source、sourceAt；如有商店延后截止填 shopEndsAt，如有封面图填 cover；`,
-        `3. 保留已有未过期条目与用户已勾选的 todo/done/progressMap，严禁覆盖其他游戏数据，结束后简明汇报新增或变更的活动。`
+        `3. 保留已有未过期条目与妈妈已勾选的 todo/done/progressMap，严禁覆盖其他游戏数据，结束后简明汇报新增或变更的活动。`
       ].join("\n")
     : [
         `【首次查找 · ${nowStr}】请帮我上网寻找「${g.name}」稳定的官方活动公告/Wiki 网页来源，查询当前最新限时活动与起止时间，并整理写入星辉委托板日历文件 ~/.gemini/sweetquest/calendar.json（game="${g.id}"）。`,
         `写入要求：`,
         `1. 每条活动包含 id、game("${g.id}")、name、kind、startsAt/endsAt（毫秒时间戳）、description、url、source、sourceAt；如有商店延后截止可填 shopEndsAt，如有封面图可填 cover；`,
-        `2. 保留已有未过期条目与用户已勾选的 todo/done/progressMap，不要覆盖其他游戏数据；`,
+        `2. 保留已有未过期条目与妈妈已勾选的 todo/done/progressMap，不要覆盖其他游戏数据；`,
         `3. 把找到的稳定官方公告站 / B站官号 / Wiki 网址保存进 calendar.json 的 sources["${g.id}"]，方便以后直接按已有网页更新。`
       ].join("\n");
   return { prompt, hasKnown };
@@ -1968,6 +1972,40 @@ window.askAgyUpdate = async (id, btn = null) => {
   if (!g) return;
   const prompt = `请帮我更新星辉委托板里的「${g.name}」（目录：${g.dir}），当前本地版本 ${g.localVersion || "未知"}，GitHub（${g.github}）最新版本 ${g.latestVersion}（${g.latestReleaseUrl}）。请先做好配置备份再安全升级并校验。`;
   await dispatchAgyTask({ title: "更新脚本: " + g.name, prompt, scene: "scriptUpdate", okMsg: `已新建 ${agentName()} 更新会话`, btn, fbKey: `agy-upd-${id}` });
+};
+
+window.askAgyUpdateAll = async (btn = null) => {
+  const updatable = (STATE.games?.games || []).filter((x) => x.hasUpdate);
+  if (!updatable.length) {
+    toast("当前没有检测到可更新的脚本，请先点「↻ 查全部更新」检测最新版本~", "info");
+    return;
+  }
+  const lines = updatable.map((g, idx) => {
+    const verInfo = `当前本地版本 ${g.localVersion || "未知"} → GitHub（${g.github || "未配置"}）最新版本 ${g.latestVersion || "未知"}${g.latestReleaseUrl ? `（${g.latestReleaseUrl}）` : ""}`;
+    const note = g.preLaunchNote ? `\n   - 特别备注：${g.preLaunchNote}` : "";
+    return `${idx + 1}. **${g.name}**（id: ${g.id}，目录：${g.dir || "未配置"}）\n   - 版本：${verInfo}${note}`;
+  });
+  const prompt = [
+    `请帮我一次性安全更新星辉委托板里以下 ${updatable.length} 款有新版本的脚本：`,
+    "",
+    lines.join("\n"),
+    "",
+    "要求：",
+    "1. 逐个脚本在升级前先做好现有配置与自定义文件的备份，再安全下载并更新到对应的 GitHub 最新版本；",
+    "2. 若某个脚本有特别备注（如自定义模块恢复脚本等），升级后按备注核对并恢复；",
+    "3. 每款升级完成后校验可执行文件、本地版本与关键配置完整性，并在全部完成后用简洁清单汇总每款脚本的原版本 → 新版本、备份位置及校验结果。"
+  ].join("\n");
+  const title = updatable.length === 1
+    ? `更新脚本: ${updatable[0].name}`
+    : `批量更新 ${updatable.length} 款脚本`;
+  await dispatchAgyTask({
+    title,
+    prompt,
+    scene: "scriptUpdate",
+    okMsg: `已将 ${updatable.length} 款待更新脚本交给${agentName()}一键全更`,
+    btn,
+    fbKey: "agy-upd-all"
+  });
 };
 
 window.askAgyFix = async (id, btn = null) => {
@@ -2741,7 +2779,7 @@ async function bootstrap() {
   }
 }
 
-// 默认标签页：支持 URL ?tab= 覆盖，否则优先记住上次位置，首次默认打开「活动日历」
+// 默认标签页：支持 URL ?tab= 覆盖，否则优先记住上次位置，首次默认打开妈妈最喜欢的「活动日历」
 const initTab = URL_PARAMS.get("tab") || (() => { try { return localStorage.getItem("sq_active_tab"); } catch { return null; } })() || "calendar";
 switchTab(initTab);
 

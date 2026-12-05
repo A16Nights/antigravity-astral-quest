@@ -81,7 +81,7 @@
       case "adb_launch_mumu":
         return `MuMuManager.exe api -v ${p.vmIndex ?? 1} launch_player → 等待 ${p.waitSeconds ?? 18}s`;
       case "adb_wait":
-        return `adb connect ${p.addr || "127.0.0.1:16384"} && 轮询 get-state=device (超时 ${p.timeoutSec ?? 45}s)`;
+        return `adb connect ${p.addr || "127.0.0.1:16416"} && 轮询 get-state=device (超时 ${p.timeoutSec ?? 45}s)`;
       case "adb_stop_app":
         return `adb -s ${p.addr || "?"} shell am force-stop [${p.packages || "无"}]`;
       case "adb_start_app":
@@ -207,6 +207,60 @@
     if (typeof window.renderBoardStudio === "function") window.renderBoardStudio();
   };
 
+  let _wfDrag = null;
+  window.wfStepDragStart = (scope, idx, ev) => {
+    _wfDrag = { scope, fromIdx: idx };
+    const card = ev.currentTarget;
+    if (card) card.style.opacity = "0.45";
+    if (ev.dataTransfer) {
+      ev.dataTransfer.effectAllowed = "move";
+      ev.dataTransfer.setData("text/plain", String(idx));
+    }
+  };
+  window.wfStepDragOver = (scope, idx, ev) => {
+    if (!_wfDrag || _wfDrag.scope !== scope || _wfDrag.fromIdx === idx) return;
+    ev.preventDefault();
+    const card = ev.currentTarget;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const isTop = (ev.clientY - rect.top) < rect.height / 2;
+    card.style.boxShadow = isTop ? "inset 0 2.5px 0 0 #38bdf8" : "inset 0 -2.5px 0 0 #38bdf8";
+  };
+  window.wfStepDragLeave = (ev) => {
+    if (ev.currentTarget) ev.currentTarget.style.boxShadow = "";
+  };
+  window.wfStepDragEnd = (ev) => {
+    if (ev.currentTarget) {
+      ev.currentTarget.style.opacity = "";
+      ev.currentTarget.style.boxShadow = "";
+    }
+    _wfDrag = null;
+  };
+  window.wfStepDrop = (scope, idx, ev) => {
+    ev.preventDefault();
+    const card = ev.currentTarget;
+    if (card) card.style.boxShadow = "";
+    if (!_wfDrag || _wfDrag.scope !== scope || _wfDrag.fromIdx === idx) return;
+    const fromIdx = _wfDrag.fromIdx;
+    const rect = card ? card.getBoundingClientRect() : { top: 0, height: 1 };
+    const isTop = (ev.clientY - rect.top) < rect.height / 2;
+    const list = scope === "preset" ? WF_UI.editingPreset?.steps : getDraft(WF_UI.selectedGameId)?.steps;
+    if (!Array.isArray(list)) return;
+    const [moved] = list.splice(fromIdx, 1);
+    let insertAt = isTop ? idx : idx + 1;
+    if (fromIdx < insertAt) insertAt -= 1;
+    list.splice(insertAt, 0, moved);
+    _wfDrag = null;
+    if (scope === "draft") {
+      const d = getDraft(WF_UI.selectedGameId);
+      d.dirty = true;
+      if (typeof window.renderBoardStudio === "function") window.renderBoardStudio();
+      if (typeof window.wfSaveWorkflow === "function") window.wfSaveWorkflow();
+    } else {
+      if (typeof window.renderBoardStudio === "function") window.renderBoardStudio();
+    }
+  };
+
   window.wfMoveStep = (idx, delta) => {
     const d = getDraft(WF_UI.selectedGameId);
     const target = idx + delta;
@@ -215,6 +269,7 @@
     d.steps.splice(target, 0, item);
     d.dirty = true;
     if (typeof window.renderBoardStudio === "function") window.renderBoardStudio();
+    if (typeof window.wfSaveWorkflow === "function") window.wfSaveWorkflow();
   };
 
   window.wfDupStep = (idx) => {
@@ -935,16 +990,15 @@
           const implText = describeStepLocal(st, game);
           return `
             ${idx > 0 ? `<div class="wf-step-connector">↓</div>` : ""}
-            <article class="wf-step-card ${st.type === "run_core_script" ? "is-core" : ""} ${st.enabled === false ? "is-disabled" : ""}">
+            <article class="wf-step-card ${st.type === "run_core_script" ? "is-core" : ""} ${st.enabled === false ? "is-disabled" : ""}" draggable="true" style="cursor:grab;" ondragstart="wfStepDragStart('draft',${idx},event)" ondragover="wfStepDragOver('draft',${idx},event)" ondragleave="wfStepDragLeave(event)" ondrop="wfStepDrop('draft',${idx},event)" ondragend="wfStepDragEnd(event)">
               <div class="wf-step-head">
+                <span title="按住拖动调整步骤顺序" style="color:#94a3b8;cursor:grab;user-select:none;font-size:13px;">⠿</span>
                 <span class="wf-step-no">${idx + 1}</span>
                 <input type="checkbox" ${st.enabled !== false ? "checked" : ""} title="启用/暂停此步骤" onchange="wfUpdateStepField('${esc(st.id)}','enabled',this.checked)" />
                 <span>${def?.icon || "🔹"}</span>
                 <input class="wf-step-title-inp" value="${esc(st.title || def?.name || st.type)}" onchange="wfUpdateStepField('${esc(st.id)}','title',this.value)" />
                 <button type="button" class="runs-btn" onclick="wfToggleStepExpand('${esc(st.id)}')">${expanded ? "收起参数" : "⚙ 参数"}</button>
                 <button type="button" class="runs-btn" data-fb-key="wf-test-${esc(st.id)}" onclick="wfTestStep('${esc(st.id)}', this)">▶ 试跑</button>
-                <button type="button" class="runs-btn" ${idx === 0 ? "disabled" : ""} title="上移" onclick="wfMoveStep(${idx}, -1)">↑</button>
-                <button type="button" class="runs-btn" ${idx === draft.steps.length - 1 ? "disabled" : ""} title="下移" onclick="wfMoveStep(${idx}, 1)">↓</button>
                 <button type="button" class="runs-btn" title="复制" onclick="wfDupStep(${idx})">⧉</button>
                 <button type="button" class="runs-btn danger" title="删除" onclick="wfDeleteStep(${idx})">✕</button>
               </div>
@@ -1109,15 +1163,14 @@
             const expanded = WF_UI.presetExpandedSteps.has(st.id);
             const implText = describeStepLocal(st, game);
             return `
-              <article class="wf-step-card ${st.type === "run_core_script" ? "is-core" : ""} ${st.enabled === false ? "is-disabled" : ""}">
+              <article class="wf-step-card ${st.type === "run_core_script" ? "is-core" : ""} ${st.enabled === false ? "is-disabled" : ""}" draggable="true" style="cursor:grab;" ondragstart="wfStepDragStart('preset',${idx},event)" ondragover="wfStepDragOver('preset',${idx},event)" ondragleave="wfStepDragLeave(event)" ondrop="wfStepDrop('preset',${idx},event)" ondragend="wfStepDragEnd(event)">
                 <div class="wf-step-head">
+                  <span title="按住拖动调整步骤顺序" style="color:#94a3b8;cursor:grab;user-select:none;font-size:13px;">⠿</span>
                   <span class="wf-step-no">${idx + 1}</span>
                   <input type="checkbox" ${st.enabled !== false ? "checked" : ""} title="启用/暂停此步骤" onchange="wfPresetUpdateStepField('${esc(st.id)}','enabled',this.checked)" />
                   <span>${def?.icon || "🔹"}</span>
                   <input class="wf-step-title-inp" value="${esc(st.title || def?.name || st.type)}" onchange="wfPresetUpdateStepField('${esc(st.id)}','title',this.value)" />
                   <button type="button" class="runs-btn" onclick="wfPresetToggleStepExpand('${esc(st.id)}')">${expanded ? "收起参数" : "⚙ 参数"}</button>
-                  <button type="button" class="runs-btn" ${idx === 0 ? "disabled" : ""} title="上移" onclick="wfPresetMoveStep(${idx}, -1)">↑</button>
-                  <button type="button" class="runs-btn" ${idx === ep.steps.length - 1 ? "disabled" : ""} title="下移" onclick="wfPresetMoveStep(${idx}, 1)">↓</button>
                   <button type="button" class="runs-btn danger" title="删除" onclick="wfPresetDeleteStep(${idx})">✕</button>
                 </div>
                 <div class="wf-impl-bar">
