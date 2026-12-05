@@ -100,6 +100,7 @@ window.renderBoardStudio = function renderBoardStudio() {
   if (!root || !STATE) return;
 
   const games = STATE.games?.games || [];
+  const updatableGames = games.filter((g) => g.hasUpdate);
   const runner = STATE.runner || { running: false, currentGameIds: [] };
   const activeIds = new Set(runner.currentGameIds || (runner.currentGameId ? [runner.currentGameId] : []));
   const autoIvOn = (STATE.monitor?.intervene || "act") !== "off";
@@ -123,6 +124,7 @@ window.renderBoardStudio = function renderBoardStudio() {
         </label>
         <button class="runs-btn" onclick="openMonitorPolicyModal()">⚙ 监控策略</button>
         <button class="runs-btn" data-fb-key="check-all-updates" onclick="checkAllScriptUpdates(this)">↻ 查全部更新</button>
+        <button class="runs-btn ${updatableGames.length ? "primary" : ""}" data-fb-key="agy-upd-all" title="${updatableGames.length ? `一键交给${esc(window.getAgentName())}批量更新：${esc(updatableGames.map((g) => g.name).join("、"))}` : `当前暂无待更新脚本，可先点「查全部更新」检测`}" onclick="askAgyUpdateAll(this)">✨ 让${esc(window.getAgentName())}全更${updatableGames.length ? `（${updatableGames.length}）` : ""}</button>
         <button class="runs-btn ${STUDIO_UI.showImportPanel ? "primary" : "accent-sweet"}" onclick="toggleImportLocalPanel()">＋ 导入本地项目</button>
       </div>
     </header>
@@ -197,7 +199,7 @@ function renderScriptsLibraryHtml(games, runner, activeIds) {
                 <span class="report-field-title">目录路径</span>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <input type="text" id="importLocalDir" class="report-input" value="${esc(STUDIO_UI.importDir)}"
-                         placeholder="例如 C:\\Games\\MAA" spellcheck="false" ${STUDIO_UI.importBusy ? "disabled" : ""}
+                         placeholder="例如 D:\\GAME TOOLS\\MAA" spellcheck="false" ${STUDIO_UI.importBusy ? "disabled" : ""}
                          oninput="STUDIO_UI.importDir=this.value"
                          onkeydown="if(event.key==='Enter'){event.preventDefault();submitImportLocalProject();}" />
                   <button type="button" class="runs-btn" style="white-space:nowrap;height:36px;" ${STUDIO_UI.importBusy ? "disabled" : ""} onclick="pickLocalProjectFolder()">选择文件夹…</button>
@@ -505,15 +507,14 @@ function renderPlansViewHtml(games, runner, activeIds) {
     const isParallel = (st.gameIds || []).length > 1;
     return `
       ${idx > 0 ? `<div class="stage-arrow">↓ 上阶段全部完成后进入</div>` : ""}
-      <div class="stage-card ${isParallel ? "is-parallel" : ""}">
+      <div class="stage-card ${isParallel ? "is-parallel" : ""}" draggable="true" style="cursor:grab;" ondragstart="planStageDragStart(${idx},event)" ondragover="planStageDragOver(${idx},event)" ondragleave="planStageDragLeave(event)" ondrop="planStageDrop(${idx},event)" ondragend="planStageDragEnd(event)">
         <div class="stage-head">
+          <span title="按住拖动调整阶段顺序" style="color:#94a3b8;cursor:grab;user-select:none;font-size:13px;">⠿</span>
           <span class="stage-no">${idx + 1}</span>
           <strong>${esc(st.name || "阶段 " + (idx + 1))}</strong>
           <span class="r-badge ${isParallel ? "live" : ""}">${isParallel ? `并行 ${st.gameIds.length} 项` : "串行"}</span>
           <span class="runs-spacer"></span>
           <button class="runs-btn primary" ${runner.running || !check.ok ? "disabled" : ""} data-fb-key="plan-run-from-${idx}" onclick="runCurrentPlanFromStage(${idx}, this)" title="从阶段 ${idx + 1} 开始依次执行后续全部阶段">▶ 从此开始</button>
-          <button class="runs-btn" ${idx === 0 ? "disabled" : ""} onclick="movePlanStage(${idx}, -1)" title="阶段上移">↑</button>
-          <button class="runs-btn" ${idx === draft.stages.length - 1 ? "disabled" : ""} onclick="movePlanStage(${idx}, 1)" title="阶段下移">↓</button>
           ${idx > 0 ? `<button class="runs-btn" onclick="mergePlanStageUp(${idx})" title="合并进上一阶段并行执行">⇪ 并入上阶段</button>` : ""}
           <button class="runs-btn danger-outline" onclick="removePlanStage(${idx})" title="删除此阶段">✕</button>
         </div>
@@ -879,12 +880,70 @@ window.selectPlanById = (planId) => {
   renderBoardStudio();
 };
 
+let _planAutoSaveTimer = null;
+function scheduleAutoSavePlan() {
+  if (_planAutoSaveTimer) clearTimeout(_planAutoSaveTimer);
+  _planAutoSaveTimer = setTimeout(() => {
+    _planAutoSaveTimer = null;
+    if (typeof window.saveCurrentPlan === "function") window.saveCurrentPlan(null);
+  }, 180);
+}
+
+let _planStageDragIdx = null;
+window.planStageDragStart = (idx, ev) => {
+  _planStageDragIdx = idx;
+  if (ev.currentTarget) ev.currentTarget.style.opacity = "0.45";
+  if (ev.dataTransfer) {
+    ev.dataTransfer.effectAllowed = "move";
+    ev.dataTransfer.setData("text/plain", String(idx));
+  }
+};
+window.planStageDragOver = (idx, ev) => {
+  if (_planStageDragIdx === null || _planStageDragIdx === idx) return;
+  ev.preventDefault();
+  const card = ev.currentTarget;
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  const isTop = (ev.clientY - rect.top) < rect.height / 2;
+  card.style.boxShadow = isTop ? "inset 0 2.5px 0 0 #38bdf8" : "inset 0 -2.5px 0 0 #38bdf8";
+};
+window.planStageDragLeave = (ev) => {
+  if (ev.currentTarget) ev.currentTarget.style.boxShadow = "";
+};
+window.planStageDragEnd = (ev) => {
+  if (ev.currentTarget) {
+    ev.currentTarget.style.opacity = "";
+    ev.currentTarget.style.boxShadow = "";
+  }
+  _planStageDragIdx = null;
+};
+window.planStageDrop = (idx, ev) => {
+  ev.preventDefault();
+  const card = ev.currentTarget;
+  if (card) card.style.boxShadow = "";
+  if (_planStageDragIdx === null || _planStageDragIdx === idx) return;
+  const fromIdx = _planStageDragIdx;
+  _planStageDragIdx = null;
+  const d = getActivePlanDraft();
+  if (!d || !Array.isArray(d.stages)) return;
+  const rect = card ? card.getBoundingClientRect() : { top: 0, height: 1 };
+  const isTop = (ev.clientY - rect.top) < rect.height / 2;
+  const [moved] = d.stages.splice(fromIdx, 1);
+  let insertAt = isTop ? idx : idx + 1;
+  if (fromIdx < insertAt) insertAt -= 1;
+  d.stages.splice(insertAt, 0, moved);
+  STUDIO_UI.planDirty = true;
+  renderBoardStudio();
+  scheduleAutoSavePlan();
+};
+
 window.updateDraftPlan = (patch) => {
   const d = getActivePlanDraft();
   if (!d) return;
   Object.assign(d, patch);
   STUDIO_UI.planDirty = true;
   if (!("name" in patch)) renderBoardStudio();
+  scheduleAutoSavePlan();
 };
 
 window.updateDraftSchedule = (patch) => {
@@ -893,6 +952,7 @@ window.updateDraftSchedule = (patch) => {
   d.schedule = { ...(d.schedule || { enabled: false, times: [], days: [], catchUpMinutes: 15 }), ...patch };
   STUDIO_UI.planDirty = true;
   renderBoardStudio();
+  scheduleAutoSavePlan();
 };
 
 window.addDraftScheduleTime = () => {
@@ -943,6 +1003,7 @@ window.movePlanStage = (idx, delta) => {
   [d.stages[idx], d.stages[j]] = [d.stages[j], d.stages[idx]];
   STUDIO_UI.planDirty = true;
   renderBoardStudio();
+  scheduleAutoSavePlan();
 };
 
 window.mergePlanStageUp = (idx) => {
@@ -953,6 +1014,7 @@ window.mergePlanStageUp = (idx) => {
   d.stages.splice(idx, 1);
   STUDIO_UI.planDirty = true;
   renderBoardStudio();
+  scheduleAutoSavePlan();
 };
 
 window.removePlanStage = (idx) => {
@@ -961,6 +1023,7 @@ window.removePlanStage = (idx) => {
   d.stages.splice(idx, 1);
   STUDIO_UI.planDirty = true;
   renderBoardStudio();
+  scheduleAutoSavePlan();
 };
 
 window.removeScriptFromStage = (stageIdx, gid) => {
@@ -970,6 +1033,7 @@ window.removeScriptFromStage = (stageIdx, gid) => {
   if (!d.stages[stageIdx].gameIds.length) d.stages.splice(stageIdx, 1);
   STUDIO_UI.planDirty = true;
   renderBoardStudio();
+  scheduleAutoSavePlan();
 };
 
 window.splitScriptOutOfStage = (stageIdx, gid) => {
@@ -979,6 +1043,7 @@ window.splitScriptOutOfStage = (stageIdx, gid) => {
   d.stages.splice(stageIdx + 1, 0, { id: "st_" + Date.now().toString(36), name: `阶段 ${stageIdx + 2}`, gameIds: [gid] });
   STUDIO_UI.planDirty = true;
   renderBoardStudio();
+  scheduleAutoSavePlan();
 };
 
 window.appendPickedScriptAsStage = () => {
@@ -989,7 +1054,8 @@ window.appendPickedScriptAsStage = () => {
   d.stages.push({ id: "st_" + Date.now().toString(36), name: `阶段 ${d.stages.length + 1}`, gameIds: [gid] });
   STUDIO_UI.planDirty = true;
   renderBoardStudio();
-  toast(`已将「${gName}」加入新阶段（记得点保存方案）`, "ok");
+  scheduleAutoSavePlan();
+  toast(`已将「${gName}」加入新阶段并自动保存`, "ok");
 };
 
 window.appendPickedScriptToLastStage = () => {
@@ -1005,7 +1071,8 @@ window.appendPickedScriptToLastStage = () => {
   last.gameIds.push(gid);
   STUDIO_UI.planDirty = true;
   renderBoardStudio();
-  toast(`已将「${gName}」并入最后阶段并行（记得点保存方案）`, "ok");
+  scheduleAutoSavePlan();
+  toast(`已将「${gName}」并入最后阶段并自动保存`, "ok");
 };
 
 window.createNewPlan = () => {
