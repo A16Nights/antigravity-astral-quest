@@ -34,7 +34,10 @@
     </nav>
     <div class="top-actions" id="boardTopActions">
       <button class="btn-sm" id="btnReloadPage" data-fb-key="page-reload" title="重新加载星辉委托板页面与最新数据">↻ 刷新页面</button>
-      <button class="btn-primary btn-sm" id="btnStartAll">▶ 巡航全部委托</button>
+      <div class="sq-split-run" id="sqSplitRun">
+        <button class="btn-primary btn-sm sq-split-main" id="btnStartAll" title="一键启动当前已选范围的巡航">▶ 巡航全部委托</button>
+        <button class="btn-primary btn-sm sq-split-caret" id="btnStartAllFilter" type="button" aria-haspopup="dialog" aria-expanded="false" title="选择全量巡航要跳过/包含的委托">▾</button>
+      </div>
       <button class="btn-danger btn-sm" id="btnStop" style="display:none">⏹ 停止巡航</button>
     </div>
   </header>
@@ -256,6 +259,8 @@
   </div>
   <div class="ver-pop-body" id="pluginVersionBody"></div>
 </div>
+
+<div class="sq-cruise-popover" id="cruiseScopePopover" role="dialog" aria-label="全量巡航范围" hidden></div>
 
 <div class="toast" id="toast"></div>
 <script src="/app.js{{TOKEN_QS}}"></script>

@@ -455,3 +455,104 @@
     border-top: 1px solid var(--border);
   }
 }
+
+/* ==================== 多方案编排：单脚本跳过开关 ==================== */
+.stage-pill-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+}
+.stage-pill-toggle:hover {
+  background: rgba(76, 201, 240, 0.14);
+  box-shadow: 0 0 8px rgba(76, 201, 240, 0.22);
+  transform: translateY(-1px);
+}
+.stage-pill-toggle:active {
+  transform: translateY(0) scale(0.9);
+}
+.stage-pill-toggle input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--cyan);
+  cursor: pointer;
+  margin: 0;
+  transition: transform 0.12s ease;
+}
+.stage-pill-toggle input[type="checkbox"]:active {
+  transform: scale(0.82);
+}
+.stage-script-pill {
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease, opacity 0.14s ease;
+}
+.stage-script-pill:hover {
+  background: #171c28;
+  border-color: rgba(76, 201, 240, 0.4);
+  box-shadow: 0 0 10px rgba(76, 201, 240, 0.12);
+  transform: translateY(-1px);
+}
+.stage-script-pill:active {
+  transform: translateY(0) scale(0.985);
+}
+.stage-script-pill.is-skipped {
+  opacity: 0.6;
+  background: transparent;
+  border-style: dashed;
+  border-color: rgba(245, 166, 35, 0.36);
+}
+.stage-script-pill.is-skipped:hover {
+  opacity: 1;
+  background: rgba(245, 166, 35, 0.06);
+  border-color: rgba(245, 166, 35, 0.6);
+  box-shadow: 0 0 10px rgba(245, 166, 35, 0.14);
+}
+.stage-script-pill.is-skipped strong {
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.4);
+  color: var(--muted);
+}
+.stage-card.is-all-skipped {
+  border-style: dashed;
+  border-color: rgba(245, 166, 35, 0.3);
+  background: linear-gradient(180deg, rgba(245, 166, 35, 0.04), var(--bg-card));
+  opacity: 0.85;
+  transition: opacity 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.stage-card.is-all-skipped:hover {
+  opacity: 1;
+  border-color: rgba(245, 166, 35, 0.5);
+  box-shadow: 0 0 12px rgba(245, 166, 35, 0.1);
+}
+.plan-scope-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plan-scope-stat {
+  flex-shrink: 0;
+  font-family: Consolas, monospace;
+}
+.plan-restore-all {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #c7f0ff;
+  border: 1px solid rgba(76, 201, 240, 0.36);
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: rgba(76, 201, 240, 0.1);
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+}
+.plan-restore-all:hover {
+  background: rgba(76, 201, 240, 0.2);
+  border-color: rgba(76, 201, 240, 0.62);
+  box-shadow: 0 0 8px rgba(76, 201, 240, 0.24);
+  transform: translateY(-1px);
+}
+.plan-restore-all:active {
+  transform: translateY(0) scale(0.95);
+}

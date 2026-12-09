@@ -1009,7 +1009,8 @@ const server = http.createServer(async (req, res) => {
       const plan = (getPlansState().plans || []).find((p) => p.id === planId);
       if (!plan) return sendJson(res, 404, { ok: false, error: "未找到该流水线方案" });
       const startStageIndex = Math.max(0, Math.floor(Number(body.startStageIndex) || 0));
-      const snap = await questRunner.startPlan(plan, { trigger: "manual", startStageIndex });
+      const excludeIds = Array.isArray(body.excludeIds) ? body.excludeIds : [];
+      const snap = await questRunner.startPlan(plan, { trigger: "manual", startStageIndex, excludeIds });
       return sendJson(res, 200, { ok: true, runner: snap, plans: getPlansOverview() });
     }
 
@@ -1028,7 +1029,10 @@ const server = http.createServer(async (req, res) => {
 
     // 运行控制
     if (req.method === "POST" && pathname === "/api/runner/start-all") {
-      const snap = await questRunner.startPipeline();
+      const body = await readBody(req).catch(() => ({}));
+      const ids = Array.isArray(body?.ids) && body.ids.length ? body.ids.map(String) : null;
+      const excludeIds = Array.isArray(body?.excludeIds) ? body.excludeIds : [];
+      const snap = await questRunner.startPipeline(ids, { excludeIds });
       return sendJson(res, 200, { ok: true, runner: snap });
     }
     if (req.method === "POST" && pathname === "/api/runner/start-one") {

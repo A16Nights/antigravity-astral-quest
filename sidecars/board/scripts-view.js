@@ -145,14 +145,16 @@ function renderScriptsLibraryHtml(games, runner, activeIds) {
   if (sel && sel.id !== STUDIO_UI.selectedScriptId) STUDIO_UI.selectedScriptId = sel.id;
   if (sel) ensureScriptInspected(sel.id);
 
+  const disabledSet = new Set(STATE?.pipeline?.disabled || []);
   const listHtml = games.map((g) => {
     const isSel = !STUDIO_UI.showImportPanel && sel && sel.id === g.id;
     const isLive = runner.running && activeIds.has(g.id);
+    const isCruiseSkipped = disabledSet.has(g.id);
     const mode = INPUT_MODE_META[g.inputMode || "desktop"] || INPUT_MODE_META.desktop;
     const avatarText = String(g.name || g.id).slice(0, 1).toUpperCase();
     const bg = scriptAvatarColor(g.id);
     return `
-      <button class="run-item-row ${isSel ? "active" : ""}" onclick="selectStudioScript('${esc(g.id)}')">
+      <button class="run-item-row ${isSel ? "active" : ""} ${isCruiseSkipped ? "is-cruise-skipped" : ""}" onclick="selectStudioScript('${esc(g.id)}')">
         <span class="script-avatar" style="background:${bg};">${esc(avatarText)}</span>
         <span class="run-item-main">
           <span class="run-item-name">${esc(g.name)}</span>
@@ -169,6 +171,7 @@ function renderScriptsLibraryHtml(games, runner, activeIds) {
             : g.lastRunStatus === "failed" || g.lastRunStatus === "timeout"
               ? `<span class="r-badge err">上次异常</span>`
               : ""}
+        ${isCruiseSkipped ? `<span class="r-badge is-cruise-skip" title="已从全量巡航中排除，单跑仍可用">巡航跳过</span>` : ""}
       </button>
     `;
   }).join("");
@@ -298,6 +301,11 @@ function renderScriptsLibraryHtml(games, runner, activeIds) {
               ${typeof window.renderSceneModelSelectHtml === "function" ? window.renderSceneModelSelectHtml("scriptFix", { compact: true, idSuffix: sel.id }) : ""}
               <button class="runs-btn accent-sweet" data-fb-key="agy-fix-${esc(sel.id)}" onclick="askAgyFix('${esc(sel.id)}', this)">🛠 让${esc(window.getAgentName())}排障</button>
             </div>
+            <label class="mon-check sq-cruise-check ${disabledSet.has(sel.id) ? "is-off" : ""}" title="${disabledSet.has(sel.id) ? "当前脚本已从全量巡航中排除，勾选可重新加入" : "取消勾选后全量巡航时跳过，仍可单独运行"}">
+              <input type="checkbox" ${disabledSet.has(sel.id) ? "" : "checked"} onchange="toggleGameEnabled('${esc(sel.id)}', this.checked)" />
+              <span>参与全量巡航</span>
+            </label>
+            ${disabledSet.has(sel.id) ? `<span class="sq-cruise-check-hint">全量巡航时跳过，仍可单独运行</span>` : ""}
           </header>
 
           <!-- 卡片 1：位置与版本（1:1 还原 LocalUpdate） -->
@@ -503,16 +511,22 @@ function renderPlansViewHtml(games, runner, activeIds) {
     tagKind: g.inputMode === "adb" ? "is-def" : ""
   }));
 
+  const planDisabled = new Set(draft.disabledGameIds || []);
+  const planTotalItems = (draft.stages || []).reduce((n, s) => n + (s.gameIds || []).length, 0);
+  const planEnabledCount = (draft.stages || []).reduce((n, s) => n + (s.gameIds || []).filter((id) => !planDisabled.has(id)).length, 0);
+
   const stagesHtml = (draft.stages || []).map((st, idx) => {
     const isParallel = (st.gameIds || []).length > 1;
+    const allSkipped = (st.gameIds || []).length > 0 && (st.gameIds || []).every((gid) => planDisabled.has(gid));
     return `
       ${idx > 0 ? `<div class="stage-arrow">↓ 上阶段全部完成后进入</div>` : ""}
-      <div class="stage-card ${isParallel ? "is-parallel" : ""}" draggable="true" style="cursor:grab;" ondragstart="planStageDragStart(${idx},event)" ondragover="planStageDragOver(${idx},event)" ondragleave="planStageDragLeave(event)" ondrop="planStageDrop(${idx},event)" ondragend="planStageDragEnd(event)">
+      <div class="stage-card ${isParallel ? "is-parallel" : ""} ${allSkipped ? "is-all-skipped" : ""}" draggable="true" style="cursor:grab;" ondragstart="planStageDragStart(${idx},event)" ondragover="planStageDragOver(${idx},event)" ondragleave="planStageDragLeave(event)" ondrop="planStageDrop(${idx},event)" ondragend="planStageDragEnd(event)">
         <div class="stage-head">
           <span title="按住拖动调整阶段顺序" style="color:#94a3b8;cursor:grab;user-select:none;font-size:13px;">⠿</span>
           <span class="stage-no">${idx + 1}</span>
           <strong>${esc(st.name || "阶段 " + (idx + 1))}</strong>
           <span class="r-badge ${isParallel ? "live" : ""}">${isParallel ? `并行 ${st.gameIds.length} 项` : "串行"}</span>
+          ${allSkipped ? `<span class="r-badge is-skip" title="本阶段所有脚本都已设为跳过，方案运行时将直接略过本阶段">本阶段全跳过</span>` : ""}
           <span class="runs-spacer"></span>
           <button class="runs-btn primary" ${runner.running || !check.ok ? "disabled" : ""} data-fb-key="plan-run-from-${idx}" onclick="runCurrentPlanFromStage(${idx}, this)" title="从阶段 ${idx + 1} 开始依次执行后续全部阶段">▶ 从此开始</button>
           ${idx > 0 ? `<button class="runs-btn" onclick="mergePlanStageUp(${idx})" title="合并进上一阶段并行执行">⇪ 并入上阶段</button>` : ""}
@@ -523,11 +537,16 @@ function renderPlansViewHtml(games, runner, activeIds) {
             const g = byId.get(gid);
             const mode = INPUT_MODE_META[g?.inputMode || "desktop"] || INPUT_MODE_META.desktop;
             const isLive = runner.running && activeIds.has(gid);
+            const isSkipped = planDisabled.has(gid);
             return `
-              <div class="stage-script-pill ${isLive ? "is-running" : ""}">
+              <div class="stage-script-pill ${isLive ? "is-running" : ""} ${isSkipped ? "is-skipped" : ""}">
+                <label class="stage-pill-toggle" title="勾选=本方案执行；取消勾选=临时跳过不做（保留顺序）" onclick="event.stopPropagation()">
+                  <input type="checkbox" ${isSkipped ? "" : "checked"} onchange="togglePlanGameSkipped('${esc(gid)}', !this.checked)" />
+                </label>
                 ${isLive ? `<span class="run-live-dot"></span>` : ""}
                 <strong>${esc(g?.name || gid)}</strong>
                 <span class="r-badge ${mode.badge}">${esc(mode.short)}</span>
+                ${isSkipped ? `<span class="r-badge is-skip">跳过</span>` : ""}
                 ${st.gameIds.length > 1 ? `<button class="runs-link-btn" style="font-size:11px;" onclick="splitScriptOutOfStage(${idx}, '${esc(gid)}')" title="拆成单独串行阶段">拆分</button>` : ""}
                 <button class="runs-link-btn" style="color:var(--muted);font-size:11px;" onclick="removeScriptFromStage(${idx}, '${esc(gid)}')" title="移出">✕</button>
               </div>
@@ -559,8 +578,10 @@ function renderPlansViewHtml(games, runner, activeIds) {
           ${plans.length > 1 ? `<button class="runs-btn danger-outline" data-fb-key="plan-del" onclick="deleteCurrentPlan(this)">删除</button>` : ""}
         </div>
 
-        <div class="mon-hint">
+        <div class="mon-hint plan-scope-hint">
           阶段之间按顺序执行；<strong>同一个阶段内的多个脚本会同时并行启动</strong>（建议把「模拟器后台（不占鼠标）」和 1 个「PC 前台」放同一阶段，效率翻倍~）。
+          <span class="r-badge plan-scope-stat ${planTotalItems > 0 && planEnabledCount === 0 ? "err" : planDisabled.size > 0 ? "warn" : "ok"}">已启用 ${planEnabledCount} / ${planTotalItems} 项</span>
+          ${planDisabled.size > 0 ? `<button type="button" class="runs-link-btn plan-restore-all" onclick="clearPlanDisabledGames()" title="重新启用本方案中所有已跳过的脚本">↺ 恢复全部启用</button>` : ""}
         </div>
 
         <div class="stage-list">
@@ -665,23 +686,50 @@ function renderPlansViewHtml(games, runner, activeIds) {
 
 function computeDraftPlanIssues(plan, byId) {
   const issues = [];
+  const planDisabled = new Set(plan.disabledGameIds || []);
   for (let i = 0; i < (plan.stages || []).length; i++) {
     const st = plan.stages[i];
     const desk = [];
     for (const gid of st.gameIds || []) {
       const g = byId.get(gid);
       if (!g) issues.push({ level: "error", message: `阶段 ${i + 1} 存在无效脚本：${gid}` });
+      else if (planDisabled.has(gid)) continue;
       else if ((g.inputMode || "desktop") === "desktop") desk.push(g.name);
     }
     if (desk.length > 1) {
       issues.push({ level: "warning", message: `阶段 ${i + 1} 同时并行了多个占用键鼠的前台脚本（${desk.join("、")}），建议拆分` });
     }
   }
-  if (!(plan.stages || []).some((s) => (s.gameIds || []).length > 0)) {
+  const hasSteps = (plan.stages || []).some((s) => (s.gameIds || []).length > 0);
+  const enabledCount = (plan.stages || []).reduce((n, s) => n + (s.gameIds || []).filter((id) => !planDisabled.has(id)).length, 0);
+  if (!hasSteps) {
     issues.push({ level: "error", message: "方案还没有添加任何脚本步骤" });
+  } else if (enabledCount === 0) {
+    issues.push({ level: "error", message: "方案里的脚本已全部设为跳过，请至少保留 1 项启用" });
   }
   return { ok: !issues.some((x) => x.level === "error"), issues };
 }
+
+// ==================== 方案内单脚本跳过开关（0 延迟乐观更新 + 自动保存） ====================
+window.togglePlanGameSkipped = function togglePlanGameSkipped(gid, skipped) {
+  const draft = getActivePlanDraft();
+  if (!draft) return;
+  const set = new Set(draft.disabledGameIds || []);
+  if (skipped) set.add(gid); else set.delete(gid);
+  draft.disabledGameIds = Array.from(set);
+  STUDIO_UI.planDirty = true;
+  renderBoardStudio();
+  scheduleAutoSavePlan();
+};
+
+window.clearPlanDisabledGames = function clearPlanDisabledGames() {
+  const draft = getActivePlanDraft();
+  if (!draft || !(draft.disabledGameIds || []).length) return;
+  draft.disabledGameIds = [];
+  STUDIO_UI.planDirty = true;
+  renderBoardStudio();
+  scheduleAutoSavePlan();
+};
 
 // ==================== 脚本库 & 编排交互函数 ====================
 window.setStudioSubView = (v) => {

@@ -116,7 +116,8 @@ const TOOLS = [
       type: "object",
       properties: {
         action: { type: "string", enum: ["status", "start_all", "start_one", "stop"], description: "操作类型，默认 status" },
-        gameId: { type: "string", description: "当 action=start_one 时必填的目标游戏 ID" }
+        gameId: { type: "string", description: "当 action=start_one 时必填的目标游戏 ID" },
+        excludeIds: { type: "array", items: { type: "string" }, description: "可选，start_all 时本次临时跳过不执行的游戏 ID 列表" }
       },
       additionalProperties: false
     }
@@ -232,7 +233,8 @@ async function handleToolCall(name, args = {}) {
         return { content: [{ type: "text", text: JSON.stringify(snap, null, 2) }] };
       }
       if (act === "start_all") {
-        const snap = await questRunner.startPipeline();
+        const excludeIds = Array.isArray(args.excludeIds) ? args.excludeIds : [];
+        const snap = await questRunner.startPipeline(null, { excludeIds });
         return { content: [{ type: "text", text: JSON.stringify(snap, null, 2) }] };
       }
       throw new Error(`未知 action: ${act}`);

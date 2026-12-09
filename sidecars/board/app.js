@@ -1436,8 +1436,7 @@ function renderAll() {
   if (typeof window.renderRunsPage === "function") window.renderRunsPage();
 
   // 渲染清晰双栏脚本库与编排定时
-  document.getElementById("btnStartAll").disabled = Boolean(runner.running);
-  document.getElementById("btnStop").style.display = runner.running ? "inline-flex" : "none";
+  syncCruiseScopeButtons(runner);
   if (typeof window.renderBoardStudio === "function") window.renderBoardStudio();
 
   // 渲染通知设置与 Agent 会话分组设置
@@ -1917,12 +1916,174 @@ async function savePipelineFlags() {
   toast("队列规则已保存");
 }
 
-window.toggleGameEnabled = async (id, enabled) => {
-  const set = new Set(STATE.pipeline.disabled || []);
-  if (enabled) set.delete(id); else set.add(id);
-  const r = await api("/api/pipeline/save", { method: "POST", body: JSON.stringify({ disabled: Array.from(set) }) });
-  STATE.pipeline = r.pipeline;
+// ==================== 全量巡航范围（分裂按钮 + 范围勾选弹层） ====================
+function getCruiseOrderedGames() {
+  const games = (STATE.games?.games || []).slice();
+  const order = STATE.pipeline?.order || [];
+  const disabledSet = new Set(STATE.pipeline?.disabled || []);
+  const rank = new Map(order.map((id, i) => [id, i]));
+  const ordered = games
+    .map((g, i) => ({ g, key: rank.has(g.id) ? rank.get(g.id) : order.length + i }))
+    .sort((a, b) => a.key - b.key)
+    .map((x) => x.g);
+  const enabledGames = ordered.filter((g) => !disabledSet.has(g.id));
+  return { orderedGames: ordered, disabledSet, enabledGames, totalGames: ordered.length };
+}
+
+function syncCruiseScopeButtons(runner) {
+  const main = document.getElementById("btnStartAll");
+  const caret = document.getElementById("btnStartAllFilter");
+  const stop = document.getElementById("btnStop");
+  const split = document.getElementById("sqSplitRun");
+  if (!main || !caret || !stop) return;
+  const running = Boolean(runner?.running);
+  const { orderedGames, disabledSet, enabledGames, totalGames } = getCruiseOrderedGames();
+  const disabledCount = disabledSet.size;
+  if (split) split.classList.toggle("is-running", running);
+  const skippedNames = orderedGames.filter((g) => disabledSet.has(g.id)).map((g) => g.name);
+  if (disabledCount === 0) {
+    main.textContent = "▶ 巡航全部委托";
+    main.title = "一键启动全部委托的巡航";
+  } else {
+    main.textContent = `▶ 巡航委托 (${enabledGames.length}/${totalGames})`;
+    main.title = skippedNames.length ? `本次全量巡航将跳过：${skippedNames.join("、")}` : "";
+  }
+  caret.classList.toggle("is-filtered", disabledCount > 0);
+  caret.title = disabledCount > 0
+    ? `已跳过 ${disabledCount} 款：${skippedNames.join("、")}（点击调整范围）`
+    : "选择全量巡航要跳过/包含的委托";
+  const allSkipped = enabledGames.length === 0;
+  main.disabled = running || allSkipped;
+  if (allSkipped) main.title = "当前全量巡航已全部跳过，请点右侧 ▾ 勾选至少 1 款";
+  caret.disabled = running;
+  stop.style.display = running ? "inline-flex" : "none";
+  if (running) window.closeCruiseScopePopover();
+}
+
+function isCruiseScopePopoverOpen() {
+  const pop = document.getElementById("cruiseScopePopover");
+  return Boolean(pop && !pop.hidden);
+}
+
+function renderCruiseScopePopover() {
+  const pop = document.getElementById("cruiseScopePopover");
+  if (!pop) return;
+  const { orderedGames, disabledSet, enabledGames, totalGames } = getCruiseOrderedGames();
+  const rowsHtml = orderedGames.map((g) => {
+    const skipped = disabledSet.has(g.id);
+    const isEmu = String(g.inputMode || "desktop").toLowerCase() === "emulator";
+    return `
+      <label class="sq-cruise-row ${skipped ? "is-skipped" : ""}" title="${skipped ? "已跳过：全量巡航时不会运行，仍可单独运行" : "参与全量巡航"}">
+        <input type="checkbox" ${skipped ? "" : "checked"} onchange="toggleGameEnabled('${esc(g.id)}', this.checked)" />
+        <span class="sq-cruise-row-main">
+          <span class="sq-cruise-row-name">${esc(g.name)}</span>
+          <span class="sq-cruise-row-mode ${isEmu ? "emulator" : "desktop"}">${isEmu ? "模拟器" : "鼠标键盘"}</span>
+        </span>
+        <span class="sq-cruise-row-state ${skipped ? "skipped" : ""}">${skipped ? "已跳过" : "参与"}</span>
+      </label>`;
+  }).join("");
+
+  pop.innerHTML = `
+    <div class="sq-cruise-head">
+      <div class="sq-cruise-head-main">
+        <strong>全量巡航范围</strong>
+        <span class="sq-cruise-count">已选 ${enabledGames.length} / ${totalGames}</span>
+        ${disabledSet.size > 0 ? `<span class="sq-cruise-count is-skip">跳过 ${disabledSet.size} 项</span>` : ""}
+      </div>
+      <div class="sq-cruise-quick">
+        <button type="button" class="btn-sm" onclick="setCruiseScopeAll(true)">全选</button>
+        <button type="button" class="btn-sm" onclick="setCruiseScopeInvert()">反选</button>
+        <button type="button" class="btn-sm" onclick="setCruiseScopeAll(false)">全不选</button>
+      </div>
+    </div>
+    <div class="sq-cruise-list">${rowsHtml || `<div class="sq-cruise-empty">暂无可巡航的委托</div>`}</div>
+    <div class="sq-cruise-foot">
+      <span class="sq-cruise-hint">取消勾选的游戏在全量巡航时将跳过，随时可重新勾选</span>
+      <button type="button" class="btn-primary btn-sm sq-cruise-run" ${enabledGames.length === 0 ? "disabled" : ""} onclick="runCruiseFromScopePopover()">▶ 立即巡航 (${enabledGames.length})</button>
+    </div>`;
+}
+
+function positionCruiseScopePopover() {
+  const pop = document.getElementById("cruiseScopePopover");
+  const caret = document.getElementById("btnStartAllFilter");
+  if (!pop || !caret || pop.hidden) return;
+  const r = caret.getBoundingClientRect();
+  const width = 340;
+  let left = Math.round(r.right - width);
+  left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+  pop.style.top = `${Math.round(r.bottom + 8)}px`;
+  pop.style.left = `${left}px`;
+  pop.style.width = `${width}px`;
+  pop.style.setProperty("--arrow-left", `${Math.round(r.left + r.width / 2 - left)}px`);
+}
+
+window.toggleCruiseScopePopover = function toggleCruiseScopePopover() {
+  if (isCruiseScopePopoverOpen()) window.closeCruiseScopePopover();
+  else window.openCruiseScopePopover();
+};
+
+window.openCruiseScopePopover = function openCruiseScopePopover() {
+  const pop = document.getElementById("cruiseScopePopover");
+  const caret = document.getElementById("btnStartAllFilter");
+  if (!pop || !caret || caret.disabled) return;
+  renderCruiseScopePopover();
+  pop.hidden = false;
+  caret.classList.add("is-open");
+  caret.setAttribute("aria-expanded", "true");
+  positionCruiseScopePopover();
+};
+
+window.closeCruiseScopePopover = function closeCruiseScopePopover() {
+  const pop = document.getElementById("cruiseScopePopover");
+  const caret = document.getElementById("btnStartAllFilter");
+  if (pop) pop.hidden = true;
+  if (caret) {
+    caret.classList.remove("is-open");
+    caret.setAttribute("aria-expanded", "false");
+  }
+};
+
+// 0 延迟乐观更新 STATE.pipeline.disabled + 立刻重绘；后台持久化，失败回滚并 toast
+async function persistCruiseDisabled(nextSet) {
+  const prev = (STATE.pipeline?.disabled || []).slice();
+  const nextList = Array.from(nextSet);
+  STATE.pipeline = { ...(STATE.pipeline || {}), disabled: nextList };
   renderAll();
+  if (isCruiseScopePopoverOpen()) {
+    renderCruiseScopePopover();
+    positionCruiseScopePopover();
+  }
+  try {
+    const r = await api("/api/pipeline/save", { method: "POST", body: JSON.stringify({ disabled: nextList }) });
+    if (r?.pipeline) STATE.pipeline = r.pipeline;
+  } catch (e) {
+    STATE.pipeline = { ...(STATE.pipeline || {}), disabled: prev };
+    renderAll();
+    if (isCruiseScopePopoverOpen()) renderCruiseScopePopover();
+    toast("保存巡航范围失败：" + (e?.message || String(e)), "err");
+  }
+}
+
+window.setCruiseScopeAll = function setCruiseScopeAll(on) {
+  const { orderedGames } = getCruiseOrderedGames();
+  persistCruiseDisabled(on ? new Set() : new Set(orderedGames.map((g) => g.id)));
+};
+
+window.setCruiseScopeInvert = function setCruiseScopeInvert() {
+  const { orderedGames, disabledSet } = getCruiseOrderedGames();
+  persistCruiseDisabled(new Set(orderedGames.map((g) => g.id).filter((id) => !disabledSet.has(id))));
+};
+
+window.runCruiseFromScopePopover = async function runCruiseFromScopePopover() {
+  window.closeCruiseScopePopover();
+  const btn = document.getElementById("btnStartAll");
+  if (btn && !btn.disabled) btn.click();
+};
+
+window.toggleGameEnabled = async (id, enabled) => {
+  const set = new Set(STATE.pipeline?.disabled || []);
+  if (enabled) set.delete(id); else set.add(id);
+  await persistCruiseDisabled(set);
 };
 
 window.moveOrder = async (id, delta) => {
@@ -2749,6 +2910,28 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") window.closePluginVersionPopover();
 });
 window.addEventListener("resize", positionPluginVersionPopover);
+
+// 巡航范围弹层：caret 点击切换、点击外部 / Escape 关闭、窗口缩放时重新定位
+const btnStartAllFilterEl = document.getElementById("btnStartAllFilter");
+if (btnStartAllFilterEl) {
+  btnStartAllFilterEl.onclick = (e) => {
+    e.stopPropagation();
+    window.toggleCruiseScopePopover();
+  };
+}
+document.addEventListener("click", (e) => {
+  const pop = document.getElementById("cruiseScopePopover");
+  const caret = document.getElementById("btnStartAllFilter");
+  if (!pop || pop.hidden) return;
+  if (pop.contains(e.target) || (caret && caret.contains(e.target))) return;
+  window.closeCruiseScopePopover();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") window.closeCruiseScopePopover();
+});
+window.addEventListener("resize", () => {
+  if (isCruiseScopePopoverOpen()) positionCruiseScopePopover();
+});
 
 async function bootstrap() {
   try {
