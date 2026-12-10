@@ -185,6 +185,155 @@ test("startPlan: disabledGameIds 与 excludeIds 合并跳过", async () => {
   }
 });
 
+// —— 秒级真停止：stop() / stopRun() 必须立刻强杀进程树并唤醒轮询等待 ——
+
+/**
+ * 构造一个假的 activeRun ctx，所有会触碰真实进程的方法全部 stub 掉，绝不在测试里真的执行 taskkill。
+ */
+function makeFakeRunCtx(runner, { pid = 424242, gameId = "gameA" } = {}) {
+  const run = {
+    id: `run_test_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    scriptId: gameId,
+    state: "running",
+    startedAt: Date.now(),
+    endedAt: undefined
+  };
+  const ctx = {
+    run,
+    lines: [],
+    pid,
+    child: null,
+    gameId,
+    stopRequested: false,
+    abortController: new AbortController()
+  };
+  runner._activeRuns.set(run.id, ctx);
+  return ctx;
+}
+
+test("stopRun: 立刻调用 _killProcessTree 并唤醒 _interruptibleSleep（<300ms）", async () => {
+  writeGamesState(GAMES);
+  const ctx = makeFakeRunCtx(questRunner);
+  const killedPids = [];
+  questRunner._killProcessTree = async (pid) => {
+    killedPids.push(pid);
+    return { ok: true, pid };
+  };
+  questRunner._killDetachedScriptProcess = async () => ({ ok: true, killed: "" });
+
+  try {
+    // 模拟轮询循环正在 _interruptibleSleep 里等 10 秒
+    const t0 = Date.now();
+    const sleepPromise = questRunner._interruptibleSleep(10000, ctx);
+    await questRunner.stopRun(ctx.run.id);
+    const interrupted = await sleepPromise;
+    const elapsed = Date.now() - t0;
+
+    assert.equal(interrupted, true, "sleep 应被中断而非傻等 10 秒");
+    assert.ok(elapsed < 300, `中断应秒级完成，实际 ${elapsed}ms`);
+    assert.equal(ctx.stopRequested, true);
+    assert.equal(ctx.run.state, "stopping");
+    assert.deepEqual(killedPids, [ctx.pid], "应立刻对 ctx.pid 执行整树强杀");
+    assert.equal(ctx.abortController.signal.aborted, true);
+  } finally {
+    questRunner._activeRuns.delete(ctx.run.id);
+    delete questRunner._killProcessTree;
+    delete questRunner._killDetachedScriptProcess;
+  }
+});
+
+test("stop: 全部 activeRun 立刻标记停止 + 并行强杀，且标记 _skipWaitRequested", async () => {
+  writeGamesState(GAMES);
+  const ctxA = makeFakeRunCtx(questRunner, { pid: 111111, gameId: "gameA" });
+  const ctxB = makeFakeRunCtx(questRunner, { pid: 222222, gameId: "gameB" });
+  const killedPids = [];
+  questRunner._killProcessTree = async (pid) => {
+    killedPids.push(pid);
+    return { ok: true, pid };
+  };
+  questRunner._killDetachedScriptProcess = async () => ({ ok: true, killed: "" });
+
+  try {
+    questRunner._stopRequested = false;
+    questRunner._skipWaitRequested = false;
+    const t0 = Date.now();
+    const sleepA = questRunner._interruptibleSleep(10000, ctxA);
+    const sleepB = questRunner._interruptibleSleep(10000, ctxB);
+    await questRunner.stop();
+    assert.equal(await sleepA, true);
+    assert.equal(await sleepB, true);
+    const elapsed = Date.now() - t0;
+
+    assert.ok(elapsed < 300, `stop 应秒级完成，实际 ${elapsed}ms`);
+    assert.equal(questRunner._stopRequested, true);
+    assert.equal(questRunner._skipWaitRequested, true);
+    assert.equal(ctxA.stopRequested, true);
+    assert.equal(ctxB.stopRequested, true);
+    assert.equal(ctxA.run.state, "stopping");
+    assert.equal(ctxB.run.state, "stopping");
+    assert.deepEqual(new Set(killedPids), new Set([111111, 222222]));
+  } finally {
+    questRunner._activeRuns.delete(ctxA.run.id);
+    questRunner._activeRuns.delete(ctxB.run.id);
+    delete questRunner._killProcessTree;
+    delete questRunner._killDetachedScriptProcess;
+    questRunner._stopRequested = false;
+    questRunner._skipWaitRequested = false;
+  }
+});
+
+test("_interruptibleSleep: 未停止时正常等满时长", async () => {
+  const t0 = Date.now();
+  const ctx = { stopRequested: false, abortController: new AbortController() };
+  const r = await questRunner._interruptibleSleep(80, ctx);
+  assert.equal(r, false, "自然超时应返回 false（未被中断）");
+  assert.ok(Date.now() - t0 >= 70);
+});
+
+test("_killProcessTree: 无效 pid 直接返回，不触碰真实进程", async () => {
+  assert.deepEqual(await questRunner._killProcessTree(null), { ok: false, pid: null });
+  assert.deepEqual(await questRunner._killProcessTree(0), { ok: false, pid: null });
+  assert.deepEqual(await questRunner._killProcessTree(-1), { ok: false, pid: null });
+  assert.deepEqual(await questRunner._killProcessTree(1.5), { ok: false, pid: null });
+});
+
+test("stopRun: 孤儿运行（非 active）走 _killProcessTree 而非 process.kill", async () => {
+  // 构造一个已落盘但不在内存中的运行记录
+  const rec = {
+    id: `run_orphan_${Date.now()}`,
+    scriptId: "gameA",
+    scriptName: "游戏 A",
+    taskTitle: "孤儿测试",
+    state: "running",
+    startedAt: Date.now() - 60000,
+    endedAt: undefined,
+    command: [],
+    resources: ["PID 333333"],
+    tags: [],
+    warnings: [],
+    kind: "task"
+  };
+  store.upsertRunItem(rec);
+  const killedPids = [];
+  questRunner._killProcessTree = async (pid) => {
+    killedPids.push(pid);
+    return { ok: true, pid };
+  };
+  const origIsPidAlive = questRunner._isPidAlive;
+  questRunner._isPidAlive = () => true;
+
+  try {
+    await questRunner.stopRun(rec.id);
+    assert.deepEqual(killedPids, [333333], "孤儿分支应改用 _killProcessTree(pid)");
+    const updated = store.listRunItems().find((r) => r.id === rec.id);
+    assert.equal(updated.state, "cancelled");
+    assert.equal(updated.halted, true);
+  } finally {
+    questRunner._isPidAlive = origIsPidAlive;
+    delete questRunner._killProcessTree;
+  }
+});
+
 test.after(() => {
   try {
     fs.rmSync(tmpDataDir, { recursive: true, force: true });
