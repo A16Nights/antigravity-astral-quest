@@ -69,6 +69,7 @@ import {
 import { questRunner, DEFAULT_PRELAUNCH_CLEANUP } from "../../lib/runner.mjs";
 import {
   getReportOverview,
+  getReportState,
   saveReportState,
   syncGroupProfilesFromNotify,
   backfillGroupNames,
@@ -100,6 +101,10 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = path.join(__dirname, "index.html");
 const PLUGIN_JSON_PATH = path.resolve(__dirname, "..", "..", "plugin.json");
+
+function getReportGroupsForSync() {
+  return getReportState().groupProfiles.map(({ groupId, groupName }) => ({ groupId, groupName }));
+}
 
 function readPluginMeta() {
   try {
@@ -1355,7 +1360,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const games = getGamesState().games || [];
       const calGames = listCalendarActivities({ includeEnded: false }).games || [];
-      const synced = await syncPinnedSessionsFromHistory({ games, calGames, overwrite: Boolean(body.overwrite) });
+      const synced = await syncPinnedSessionsFromHistory({ games, calGames, reportGroups: getReportGroupsForSync(), overwrite: Boolean(body.overwrite) });
       return sendJson(res, 200, { ok: Boolean(synced.ok), ...synced });
     }
     if (req.method === "POST" && pathname === "/api/agy/pinned/clear") {
@@ -1512,7 +1517,7 @@ server.listen(PORT, HOST, () => {
     try {
       const games = getGamesState().games || [];
       const calGames = listCalendarActivities({ includeEnded: false }).games || [];
-      void syncPinnedSessionsFromHistory({ games, calGames, overwrite: false });
+      void syncPinnedSessionsFromHistory({ games, calGames, reportGroups: getReportGroupsForSync(), overwrite: false });
     } catch {}
   }, 1500);
   console.log(`[sweetquest] Board sidecar listening on http://${HOST}:${actualPort}/`);

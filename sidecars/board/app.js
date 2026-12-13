@@ -1189,13 +1189,14 @@ function renderAgySettingsCard() {
     const incList = entries.filter(([k]) => k.startsWith("incident:"));
     const noticeList = entries.filter(([k]) => k.startsWith("notice:"));
     const summaryList = entries.filter(([k]) => k.startsWith("summary:"));
+    const reportList = entries.filter(([k]) => k.startsWith("report:"));
     const renderPinRows = (list) => list.map(([sk, item]) => `
       <div class="gv-status-fig" style="flex-direction:row;align-items:center;gap:8px;padding:6px 10px;">
         <span style="font-size:12.5px;font-weight:600;color:#eef3fa;">${esc(item.label || item.key || sk)}</span>
         <button class="runs-link-btn" style="font-size:12px;" data-fb-key="copy-agy-pin-${esc(sk)}" title="${esc(item.title || "")}" onclick="sqCopyText('${esc(item.conversationId)}', this, { fbKey: 'copy-agy-pin-${esc(sk)}', okLabel: '✓ 已复制', okToast: '已复制会话 ID' })">会话 #${esc(String(item.conversationId || "").slice(0, 8))}</button>
         <button class="runs-btn primary" style="padding:2px 8px;font-size:11.5px;" data-fb-key="jump-agy-pin-${esc(sk)}" title="直接跳转到该 Antigravity 会话" onclick="sqJumpConversation('${esc(item.conversationId)}', this, 'jump-agy-pin-${esc(sk)}')">↗ 跳转</button>
         <span style="flex:1;"></span>
-        <button class="runs-link-btn" style="font-size:11.5px;color:var(--muted);" data-fb-key="clear-agy-pin-${esc(sk)}" onclick="clearPinnedSession('${esc(sk)}', '${esc(item.label || item.key)}', this)">重置会话</button>
+        <button class="runs-link-btn" style="font-size:11.5px;color:var(--muted);" data-fb-key="clear-agy-pin-${esc(sk)}" data-pin-label="${esc(item.label || item.key || sk)}" onclick="clearPinnedSession('${esc(sk)}', this.dataset.pinLabel, this)">重置会话</button>
       </div>
     `).join("");
 
@@ -1203,12 +1204,12 @@ function renderAgySettingsCard() {
       <div class="row-between" style="flex-wrap:wrap;gap:8px;">
         <label class="mon-check" style="margin:0;">
           <input type="checkbox" ${reuseOn ? "checked" : ""} onchange="toggleReusePinnedSessions(this.checked)" />
-          <span><b>按游戏固定在同一个会话中继续</b>（异常排查与活动公告更新都直接在各游戏原会话续聊）</span>
+          <span><b>固定会话续聊</b>（异常排查与活动公告按游戏续聊，任务总结、个人日报和各群日报分别续聊）</span>
         </label>
         <button class="btn-sm" data-fb-key="sync-pinned-agy" onclick="syncPinnedSessionsNow(this)">🔍 扫描绑定已有会话</button>
       </div>
       ${entries.length === 0
-        ? `<div class="muted-sm">尚未绑定固定会话，点右上角「扫描绑定已有会话」可自动认领你之前查过的公告与干预会话~</div>`
+        ? `<div class="muted-sm">尚未绑定固定会话，点右上角「扫描绑定已有会话」可自动认领已有的公告、干预、任务总结与日报会话。</div>`
         : `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
             <div style="display:flex;flex-direction:column;gap:5px;">
@@ -1222,6 +1223,10 @@ function renderAgySettingsCard() {
             <div style="display:flex;flex-direction:column;gap:5px;">
               <div class="muted-sm" style="font-weight:600;color:#dce3ee;">📊 任务完成总结固定会话（${summaryList.length}）</div>
               ${summaryList.length ? renderPinRows(summaryList) : `<div class="muted-sm">首次任务成功完工后会自动创建并固定在此</div>`}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="muted-sm" style="font-weight:600;color:#dce3ee;">📰 每日活动日报（${reportList.length}）</div>
+              ${reportList.length ? renderPinRows(reportList) : `<div class="muted-sm">暂无</div>`}
             </div>
           </div>
         `}
