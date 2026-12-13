@@ -6,6 +6,7 @@ import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 import { fileURLToPath } from "node:url";
+import { checkGithubUpdate, applyPluginUpdate } from "../../lib/update-checker.mjs";
 import {
   DATA_DIR,
   ensureDataDir,
@@ -503,7 +504,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, seenVersion });
     }
 
-    // 插件版本信息与线上 Release 检查
+    // 插件版本信息与线上 Release 检查（支持内置安全一键更新）
     if (req.method === "GET" && pathname === "/api/plugin/check-update") {
       const meta = readPluginMeta();
       const repoMatch = meta.repository.match(/github\.com\/([^/\s]+\/[^/\s#?]+)/i);
@@ -512,46 +513,49 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           currentVersion: meta.version,
           hasUpdate: false,
+          canSelfUpdate: false,
           status: "local",
           message: `当前已是最新版本 v${meta.version}（尚未关联线上 GitHub Release 仓库）`
         });
       }
       const slug = repoMatch[1].replace(/\.git$/i, "");
-      try {
-        const resp = await fetch(`https://api.github.com/repos/${slug}/releases/latest`, {
-          headers: { "User-Agent": `AstralQuest/${meta.version}`, Accept: "application/vnd.github+json" },
-          signal: AbortSignal.timeout(8000)
-        });
-        if (!resp.ok) {
-          return sendJson(res, 200, {
-            ok: true,
-            currentVersion: meta.version,
-            hasUpdate: false,
-            status: "no-release",
-            repoUrl: `https://github.com/${slug}`,
-            message: `当前版本 v${meta.version}（仓库 ${slug} 暂无公开 Release）`
-          });
-        }
-        const rel = await resp.json();
-        const latest = String(rel.tag_name || "").replace(/^v/i, "").trim();
-        const hasUpdate = Boolean(latest && latest !== meta.version);
-        return sendJson(res, 200, {
-          ok: true,
-          currentVersion: meta.version,
-          latestVersion: latest || meta.version,
-          hasUpdate,
-          releaseUrl: rel.html_url || `https://github.com/${slug}/releases`,
-          message: hasUpdate ? `发现新版本 v${latest}（当前 v${meta.version}）` : `当前已是最新版本 v${meta.version}`
-        });
-      } catch (e) {
-        return sendJson(res, 200, {
-          ok: true,
-          currentVersion: meta.version,
-          hasUpdate: false,
-          status: "offline",
-          message: `当前版本 v${meta.version}（检查线上更新失败：${e?.message || "网络超时"}）`
-        });
+      const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+      const force = url.searchParams.get("force") === "1";
+      const info = await checkGithubUpdate({ pluginRoot, repo: slug, force, selfUpdateSupported: true });
+      const msg = info.ok
+        ? (info.hasUpdate ? `发现新版本 v${info.latestVersion}（当前 v${info.currentVersion}）` : `当前已是最新版本 v${info.currentVersion}`)
+        : `当前版本 v${info.currentVersion}（检查线上更新失败：${info.error || "网络超时"}）`;
+      return sendJson(res, 200, {
+        ...info,
+        ok: true,
+        checkOk: info.ok,
+        status: info.ok ? (info.hasUpdate ? "update-available" : "latest") : "offline",
+        message: msg
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/plugin/apply-update") {
+      const body = await readBody(req).catch(() => ({}));
+      const meta = readPluginMeta();
+      const repoMatch = meta.repository.match(/github\.com\/([^/\s]+\/[^/\s#?]+)/i);
+      if (!repoMatch) {
+        return sendJson(res, 400, { ok: false, code: "NO_REPO", error: "尚未关联线上 GitHub Release 仓库" });
       }
+      const slug = repoMatch[1].replace(/\.git$/i, "");
+      const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+      const backupCandidates = ["games.json", "pipeline.json", "notify.json", "agy-config.json"]
+        .map((name) => path.join(DATA_DIR, name))
+        .filter((f) => fs.existsSync(f));
+      const result = await applyPluginUpdate({
+        pluginRoot,
+        repo: slug,
+        force: Boolean(body?.force),
+        allowDirtyGit: false,
+        backupFiles: backupCandidates,
+        backupBaseDir: path.join(DATA_DIR, "backups"),
+      });
+      const conflict = ["DIRTY_WORKTREE", "UPDATE_IN_PROGRESS"].includes(result.code);
+      return sendJson(res, result.ok ? 200 : conflict ? 409 : 500, result);
     }
 
     // 一键单向导入旧 .dsh/adg/data

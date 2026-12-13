@@ -2858,8 +2858,9 @@ window.openPluginVersionModal = function openPluginVersionModal(forceOpen = fals
     <div style="padding:8px 10px;border-radius:9px;background:rgba(0,0,0,0.24);border:1px solid var(--border);font-size:11px;color:var(--muted);word-break:break-all;">
       数据目录：<code>${esc(STATE?.dataDir || "~/.gemini/sweetquest")}</code>
     </div>
-    <div id="pluginUpdateStatus" style="font-size:12px;color:var(--muted);min-height:16px;"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;">
+    <div id="pluginUpdateStatus" style="font-size:12px;color:var(--muted);min-height:16px;">支持侧栏一键安全更新（更新前自动备份配置）</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+      <button type="button" class="btn-primary btn-sm" id="btnApplyPluginUpdate" style="display:none;" data-fb-key="plugin-apply-upd" onclick="applyPluginSelfUpdate(this)">⚡ 立即更新</button>
       <button type="button" class="btn-sm" id="btnCheckPluginUpdate" data-fb-key="plugin-check-upd" onclick="checkPluginSelfUpdate(this)">↻ 检查更新</button>
       <button type="button" class="btn-primary btn-sm" onclick="closePluginVersionPopover()">收起</button>
     </div>
@@ -2871,16 +2872,21 @@ window.openPluginVersionModal = function openPluginVersionModal(forceOpen = fals
 
 window.checkPluginSelfUpdate = async function checkPluginSelfUpdate(btn = null) {
   const statusEl = document.getElementById("pluginUpdateStatus");
+  const applyBtn = document.getElementById("btnApplyPluginUpdate");
   await window.sqWithBtn(
     btn || "plugin-check-upd",
     { fbKey: "plugin-check-upd", busyLabel: "检查中...", okLabel: "✓ 已检查" },
     async () => {
       try {
-        const r = await api("/api/plugin/check-update");
+        const r = await api("/api/plugin/check-update?force=1");
+        if (applyBtn) {
+          applyBtn.style.display = r.hasUpdate && r.canSelfUpdate ? "inline-flex" : "none";
+        }
         if (statusEl) {
           statusEl.style.color = r.hasUpdate ? "#ffe3a8" : "#86efac";
+          const modeTxt = r.installMethod === "git" ? "Git 模式" : "归档模式";
           statusEl.innerHTML = r.releaseUrl && r.hasUpdate
-            ? `${esc(r.message)} · <a href="${esc(r.releaseUrl)}" target="_blank" style="color:var(--cyan);">前往 Release ↗</a>`
+            ? `${esc(r.message)}（${modeTxt}） · <a href="${esc(r.releaseUrl)}" target="_blank" style="color:var(--cyan);">前往 Release ↗</a>`
             : esc(r.message || `当前已是最新版本 v${getCurrentPluginVersion()}`);
         }
         toast(r.message || `当前版本 v${getCurrentPluginVersion()}`, r.hasUpdate ? "warn" : "ok");
@@ -2888,6 +2894,31 @@ window.checkPluginSelfUpdate = async function checkPluginSelfUpdate(btn = null) 
         const msg = `当前版本 v${getCurrentPluginVersion()}（重载插件后可启用线上更新检测）`;
         if (statusEl) { statusEl.style.color = "var(--muted)"; statusEl.textContent = msg; }
         toast(msg, "info");
+      }
+    }
+  );
+};
+
+window.applyPluginSelfUpdate = async function applyPluginSelfUpdate(btn = null) {
+  const statusEl = document.getElementById("pluginUpdateStatus");
+  await window.sqWithBtn(
+    btn || "plugin-apply-upd",
+    { fbKey: "plugin-apply-upd", busyLabel: "更新中...", okLabel: "✓ 已更新" },
+    async () => {
+      try {
+        if (statusEl) { statusEl.style.color = "var(--muted)"; statusEl.textContent = "⏳ 正在自动备份数据并拉取更新..."; }
+        const r = await api("/api/plugin/apply-update", { method: "POST", body: JSON.stringify({}) });
+        if (!r || !r.ok) throw new Error(r?.error || "更新失败");
+        if (btn) btn.style.display = "none";
+        const msg = r.updated
+          ? `✅ 已更新至 v${r.newVersion || r.latestVersion}（已自动备份配置，按 Ctrl+R 或重启 Antigravity 生效）`
+          : (r.message || "当前已是最新版本");
+        if (statusEl) { statusEl.style.color = "#86efac"; statusEl.textContent = msg; }
+        toast(msg, "ok");
+      } catch (e) {
+        const msg = e?.message || "更新失败";
+        if (statusEl) { statusEl.style.color = "#fca5a5"; statusEl.textContent = `更新失败：${msg}`; }
+        toast(`更新失败：${msg}`, "err");
       }
     }
   );
