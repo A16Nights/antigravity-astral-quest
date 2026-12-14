@@ -124,7 +124,7 @@
   };
 
   window.sqRestoreEngineBackup = async (scriptId, filePath, btn = null) => {
-    if (!window.confirm("确定要从 .sweetquest.bak 一键还原该配置文件到上次修改前的状态吗？")) return;
+    if (!await window.askPanel("确定要从 .sweetquest.bak 一键还原该配置文件到上次修改前的状态吗？")) return;
     await window.sqWithBtn(
       btn || `eng-restore-${scriptId}`,
       { fbKey: `eng-restore-${scriptId}`, busyLabel: "还原中...", okLabel: "✓ 已还原备份", okToast: "已从备份一键还原配置文件！", errPrefix: "还原失败" },

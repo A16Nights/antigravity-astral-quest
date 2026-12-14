@@ -721,7 +721,7 @@ window.removeReportGroup = async (gid) => {
   if (!cleanGid) return;
   const entry = (STATE?.report?.groupProfiles || []).find((x) => x.groupId === cleanGid);
   const label = entry?.groupName ? `${entry.groupName}（${cleanGid}）` : cleanGid;
-  if (!confirm(`确定移除 QQ 群「${label}」的独立日报配置吗？（也会同步从接收日报群号列表中移除）`)) return;
+  if (!await window.askPanel(`确定移除 QQ 群「${label}」的独立日报配置吗？（也会同步从接收日报群号列表中移除）`)) return;
   if (REPORT_UI.selectedGroupId === cleanGid) REPORT_UI.selectedGroupId = "";
   REPORT_UI.copyPanelOpen = false;
   REPORT_UI.copyTargets.clear();
@@ -825,7 +825,7 @@ window.sendReportNow = async (btn, target = "personal", groupId = "") => {
 window.sendAllGroupReportsNow = async (btn) => {
   const count = (STATE?.report?.groupProfiles || []).length;
   if (!count) return;
-  if (!confirm(`确定按各自独立配置向全部 ${count} 个 QQ 群立即发送今日日报吗？`)) return;
+  if (!await window.askPanel(`确定按各自独立配置向全部 ${count} 个 QQ 群立即发送今日日报吗？`)) return;
   REPORT_UI.busy = true;
   REPORT_UI.sentBanner = "";
   renderReportPage();

@@ -330,7 +330,7 @@
     if (typeof window.renderBoardStudio === "function") window.renderBoardStudio();
   };
 
-  window.wfAdoptBuiltinSteps = (gameId = "") => {
+  window.wfAdoptBuiltinSteps = async (gameId = "") => {
     const gid = gameId || WF_UI.selectedGameId;
     if (!gid) return;
     const eff = WF_UI.effectiveByGame[gid];
@@ -340,7 +340,7 @@
       return;
     }
     const d = getDraft(gid);
-    if (d.steps.length > 0 && !window.confirm(`确定用当前真实在跑的 ${srcSteps.length} 个内置步骤替换当前草稿吗？`)) return;
+    if (d.steps.length > 0 && !await window.askPanel(`确定用当前真实在跑的 ${srcSteps.length} 个内置步骤替换当前草稿吗？`)) return;
     d.steps = srcSteps.map((s) => ({
       id: makeStepId(),
       type: s.type,
@@ -401,11 +401,11 @@
     );
   };
 
-  window.wfApplyPreset = (presetId, mode = "replace") => {
+  window.wfApplyPreset = async (presetId, mode = "replace") => {
     const preset = WF_UI.presets.find((p) => p.id === presetId);
     if (!preset || !WF_UI.selectedGameId) return;
     const d = getDraft(WF_UI.selectedGameId);
-    if (mode === "replace" && d.steps.length > 0 && !window.confirm(`确定用预设「${preset.name}」替换当前游戏的 ${d.steps.length} 个步骤吗？（保存前不会覆盖原配置）`)) {
+    if (mode === "replace" && d.steps.length > 0 && !await window.askPanel(`确定用预设「${preset.name}」替换当前游戏的 ${d.steps.length} 个步骤吗？（保存前不会覆盖原配置）`)) {
       return;
     }
     const clones = (preset.steps || []).map((s) => ({
@@ -556,7 +556,7 @@
   };
 
   window.wfDeleteTemplate = async (tplId) => {
-    if (!window.confirm("确定要删除这张特征模板图吗？")) return;
+    if (!await window.askPanel("确定要删除这张特征模板图吗？")) return;
     try {
       const r = await api("/api/templates/delete", { method: "POST", body: JSON.stringify({ id: tplId }) });
       WF_UI.templates = Array.isArray(r.templates) ? r.templates : WF_UI.templates;
@@ -814,7 +814,7 @@
     const msg = p.isBuiltin
       ? `确定要隐藏内置预设「${p.name}」吗？（之后随时可点「恢复内置预设」找回）`
       : `确定要删除自建预设「${p.name}」吗？`;
-    if (!window.confirm(msg)) return;
+    if (!await window.askPanel(msg)) return;
     try {
       const r = await api("/api/workflows/presets/delete", { method: "POST", body: JSON.stringify({ id: presetId }) });
       WF_UI.presets = Array.isArray(r.presets) ? r.presets : WF_UI.presets;
@@ -829,7 +829,7 @@
 
   window.wfResetBuiltinPresets = async (presetId = "") => {
     const msg = presetId ? "确定将该内置预设还原为默认内容吗？" : "确定恢复全部内置预设为默认内容吗？（不会影响你自建的预设）";
-    if (!window.confirm(msg)) return;
+    if (!await window.askPanel(msg)) return;
     try {
       const r = await api("/api/workflows/presets/reset", { method: "POST", body: JSON.stringify({ id: presetId }) });
       WF_UI.presets = Array.isArray(r.presets) ? r.presets : WF_UI.presets;

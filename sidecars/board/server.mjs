@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { checkGithubUpdate, applyPluginUpdate } from "../../lib/update-checker.mjs";
 import {
   DATA_DIR,
+  FILES,
   ensureDataDir,
   getGamesState,
   saveGamesState,
@@ -522,6 +523,12 @@ const server = http.createServer(async (req, res) => {
       const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
       const force = url.searchParams.get("force") === "1";
       const info = await checkGithubUpdate({ pluginRoot, repo: slug, force, selfUpdateSupported: true });
+      if (info.httpStatus === 404) {
+        return sendJson(res, 200, {
+          ...info, ok: true, checkOk: false, canSelfUpdate: false, status: "no-release",
+          message: `当前版本 v${info.currentVersion}，尚未找到可用的 GitHub 正式发布版`
+        });
+      }
       const msg = info.ok
         ? (info.hasUpdate ? `发现新版本 v${info.latestVersion}（当前 v${info.currentVersion}）` : `当前已是最新版本 v${info.currentVersion}`)
         : `当前版本 v${info.currentVersion}（检查线上更新失败：${info.error || "网络超时"}）`;
@@ -543,9 +550,10 @@ const server = http.createServer(async (req, res) => {
       }
       const slug = repoMatch[1].replace(/\.git$/i, "");
       const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-      const backupCandidates = ["games.json", "pipeline.json", "notify.json", "agy-config.json"]
-        .map((name) => path.join(DATA_DIR, name))
-        .filter((f) => fs.existsSync(f));
+      const backupCandidates = [
+        FILES.games, FILES.pipeline, FILES.plans, FILES.calendar,
+        FILES.notify, FILES.monitor, FILES.agy, FILES.report
+      ];
       const result = await applyPluginUpdate({
         pluginRoot,
         repo: slug,

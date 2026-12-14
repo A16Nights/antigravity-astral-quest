@@ -263,6 +263,46 @@
 <div class="sq-cruise-popover" id="cruiseScopePopover" role="dialog" aria-label="全量巡航范围" hidden></div>
 
 <div class="toast" id="toast"></div>
+<style>
+  #panelDecision { width: min(360px, 88vw); max-height: 85vh; padding: 18px; box-sizing: border-box;
+    color: var(--text, #eef4ff); background: var(--panel, #182132); border: 1px solid var(--border, #43516b);
+    border-radius: 14px; box-shadow: 0 16px 64px #0005; overflow: auto; }
+  #panelDecision::backdrop { background: #070c1977; backdrop-filter: blur(3px); }
+  #panelDecision p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; margin: 0 0 16px; }
+  #panelDecision div { display: flex; justify-content: flex-end; gap: 10px; }
+  #panelDecision button { cursor: pointer; padding: 7px 14px; border: 1px solid #899ab866;
+    border-radius: 8px; color: inherit; background: transparent; }
+  #panelDecision button:last-child { background: #2259b0; color: white; }
+  #panelDecision button:focus-visible { outline: 2px solid #69aaff; outline-offset: 2px; }
+</style>
+<dialog id="panelDecision" aria-labelledby="panelQuestion">
+  <p id="panelQuestion"></p>
+  <div>
+    <button type="button" autofocus>取消</button>
+    <button type="button">确认</button>
+  </div>
+</dialog>
+<script>
+  // 宿主 iframe 禁用 window 模态框。只有明确确认才继续，Esc 和程序关闭均取消。
+  window.askPanel = function (message) {
+    const dialog = document.getElementById("panelDecision");
+    if (dialog.open || dialog.onclose) return Promise.resolve(false);
+    dialog.querySelector("p").textContent = message;
+    const [cancel, ok] = dialog.querySelectorAll("button");
+    dialog.returnValue = "";
+    cancel.onclick = () => dialog.close();
+    ok.onclick = () => dialog.close("ok");
+    dialog.onkeydown = (event) => event.stopPropagation();
+    return new Promise((resolve) => {
+      dialog.onclose = () => {
+        dialog.onclose = null;
+        resolve(dialog.returnValue === "ok");
+      };
+      dialog.showModal();
+      cancel.focus();
+    });
+  };
+</script>
 <script src="/app.js{{TOKEN_QS}}"></script>
 <script src="/cal-views.js{{TOKEN_QS}}"></script>
 <script src="/runs-view.js{{TOKEN_QS}}"></script>

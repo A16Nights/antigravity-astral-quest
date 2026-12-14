@@ -1518,7 +1518,7 @@ window.setActProgressDirect = async (id, progress) => {
     const r = await api("/api/calendar/progress", { method: "POST", body: JSON.stringify({ id, progress }) });
     STATE.calendar = r.calendar;
     renderAll();
-    openActDetail(id);
+    window.openActivityDialog(id);
     toast(`活动进度已更新：${progressLabel(progress)}`, "ok");
   } catch (e) { toast(e.message, "err"); }
 };
@@ -2533,7 +2533,7 @@ window.removeNotifyGroupId = async function removeNotifyGroupId(gid) {
   if (!cleanGid) return;
   const entry = getConfiguredGroupEntries().find((x) => x.groupId === cleanGid);
   const label = entry?.groupName ? `${entry.groupName}（${cleanGid}）` : cleanGid;
-  if (!confirm(`确定移除 QQ 群「${label}」吗？（将同步移除其在「每日日报」的独立配置）`)) return;
+  if (!await window.askPanel(`确定移除 QQ 群「${label}」吗？（将同步移除其在「每日日报」的独立配置）`)) return;
   try {
     const r = await api("/api/report/settings", {
       method: "POST",
