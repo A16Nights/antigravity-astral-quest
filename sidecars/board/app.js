@@ -1190,6 +1190,7 @@ function renderAgySettingsCard() {
     const noticeList = entries.filter(([k]) => k.startsWith("notice:"));
     const summaryList = entries.filter(([k]) => k.startsWith("summary:"));
     const reportList = entries.filter(([k]) => k.startsWith("report:"));
+    const updatePins = entries.filter(([k]) => k.startsWith("update:"));
     const renderPinRows = (list) => list.map(([sk, item]) => `
       <div class="gv-status-fig" style="flex-direction:row;align-items:center;gap:8px;padding:6px 10px;">
         <span style="font-size:12.5px;font-weight:600;color:#eef3fa;">${esc(item.label || item.key || sk)}</span>
@@ -1204,12 +1205,12 @@ function renderAgySettingsCard() {
       <div class="row-between" style="flex-wrap:wrap;gap:8px;">
         <label class="mon-check" style="margin:0;">
           <input type="checkbox" ${reuseOn ? "checked" : ""} onchange="toggleReusePinnedSessions(this.checked)" />
-          <span><b>固定会话续聊</b>（异常排查与活动公告按游戏续聊，任务总结、个人日报和各群日报分别续聊）</span>
+          <span><b>固定会话续聊</b>（异常排查与活动公告按游戏续聊，单款更新和一键全更共用专席，任务总结、个人日报和各群日报分别续聊）</span>
         </label>
         <button class="btn-sm" data-fb-key="sync-pinned-agy" onclick="syncPinnedSessionsNow(this)">🔍 扫描绑定已有会话</button>
       </div>
       ${entries.length === 0
-        ? `<div class="muted-sm">尚未绑定固定会话，点右上角「扫描绑定已有会话」可自动认领已有的公告、干预、任务总结与日报会话。</div>`
+        ? `<div class="muted-sm">尚未绑定固定会话，点右上角「扫描绑定已有会话」可自动认领已有的公告、干预、任务总结、日报与脚本更新会话。</div>`
         : `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
             <div style="display:flex;flex-direction:column;gap:5px;">
@@ -1227,6 +1228,10 @@ function renderAgySettingsCard() {
             <div style="display:flex;flex-direction:column;gap:5px;">
               <div class="muted-sm" style="font-weight:600;color:#dce3ee;">📰 每日活动日报（${reportList.length}）</div>
               ${reportList.length ? renderPinRows(reportList) : `<div class="muted-sm">暂无</div>`}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div class="muted-sm" style="font-weight:600;color:#dce3ee;">🔄 脚本更新固定会话（${updatePins.length}）</div>
+              ${updatePins.length ? renderPinRows(updatePins) : `<div class="muted-sm">暂无</div>`}
             </div>
           </div>
         `}
@@ -2137,7 +2142,18 @@ window.askAgyUpdate = async (id, btn = null) => {
   const g = (STATE.games?.games || []).find((x) => x.id === id);
   if (!g) return;
   const prompt = `请帮我更新星辉委托板里的「${g.name}」（目录：${g.dir}），当前本地版本 ${g.localVersion || "未知"}，GitHub（${g.github}）最新版本 ${g.latestVersion}（${g.latestReleaseUrl}）。请先做好配置备份再安全升级并校验。`;
-  await dispatchAgyTask({ title: "更新脚本: " + g.name, prompt, scene: "scriptUpdate", okMsg: `已新建 ${agentName()} 更新会话`, btn, fbKey: `agy-upd-${id}` });
+  await dispatchAgyTask({
+    title: "[星辉委托板] 脚本更新专席",
+    prompt,
+    scene: "scriptUpdate",
+    sessionKey: "update:all",
+    sessionScope: "scriptUpdate",
+    sessionLabel: "脚本更新专席",
+    matchLabels: ["脚本更新专席", "批量更新", "更新脚本"],
+    okMsg: `已发送「${g.name}」更新任务至${agentName()}脚本更新固定会话`,
+    btn,
+    fbKey: `agy-upd-${id}`
+  });
 };
 
 window.askAgyUpdateAll = async (btn = null) => {
@@ -2161,14 +2177,15 @@ window.askAgyUpdateAll = async (btn = null) => {
     "2. 若某个脚本有特别备注（如自定义模块恢复脚本等），升级后按备注核对并恢复；",
     "3. 每款升级完成后校验可执行文件、本地版本与关键配置完整性，并在全部完成后用简洁清单汇总每款脚本的原版本 → 新版本、备份位置及校验结果。"
   ].join("\n");
-  const title = updatable.length === 1
-    ? `更新脚本: ${updatable[0].name}`
-    : `批量更新 ${updatable.length} 款脚本`;
   await dispatchAgyTask({
-    title,
+    title: "[星辉委托板] 脚本更新专席",
     prompt,
     scene: "scriptUpdate",
-    okMsg: `已将 ${updatable.length} 款待更新脚本交给${agentName()}一键全更`,
+    sessionKey: "update:all",
+    sessionScope: "scriptUpdate",
+    sessionLabel: "脚本更新专席",
+    matchLabels: ["脚本更新专席", "批量更新", "更新脚本"],
+    okMsg: `已将 ${updatable.length} 款待更新脚本发送至${agentName()}脚本更新固定会话`,
     btn,
     fbKey: "agy-upd-all"
   });
