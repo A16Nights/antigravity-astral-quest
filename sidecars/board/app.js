@@ -2986,6 +2986,38 @@ window.addEventListener("resize", () => {
   if (isCruiseScopePopoverOpen()) positionCruiseScopePopover();
 });
 
+function isUserInteractingForAutoRefresh() {
+  if (document.hidden) return true;
+  if (document.querySelector('dialog[open], [role="dialog"]:not([hidden]), #aqGuideBackdrop, .sq-select.is-open')) return true;
+  const focus = document.activeElement;
+  if (focus?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(focus?.tagName)) return true;
+
+  const tab = document.querySelector(".tab.active")?.dataset.tab;
+  if (tab === "notify" || tab === "report") return true;
+  if (tab === "board" && typeof STUDIO_UI !== "undefined") {
+    if (STUDIO_UI.subView === "workflow" || STUDIO_UI.planDirty || STUDIO_UI.showImportPanel || STUDIO_UI.openConfigKey) return true;
+    if (document.querySelector('#panel-board [data-fb-key^="eng-save-"]:enabled')) return true;
+  }
+  return false;
+}
+
+let autoRefreshBusy = false;
+async function autoRefreshBoard() {
+  if (!STATE || autoRefreshBusy || isUserInteractingForAutoRefresh()) return;
+  autoRefreshBusy = true;
+  try {
+    const next = await api("/api/bootstrap");
+    // 请求期间可能已打开弹窗或开始编辑，重绘前再次检查。
+    if (isUserInteractingForAutoRefresh()) return;
+    STATE = next;
+    renderAll();
+  } catch {
+    // 静默失败，等待下一轮轮询。
+  } finally {
+    autoRefreshBusy = false;
+  }
+}
+
 async function bootstrap() {
   try {
     STATE = await api("/api/bootstrap");
@@ -3039,3 +3071,7 @@ es.addEventListener("intervention", (ev) => {
 });
 
 bootstrap();
+setInterval(autoRefreshBoard, 5000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) autoRefreshBoard();
+});
