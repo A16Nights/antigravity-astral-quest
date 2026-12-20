@@ -18,12 +18,16 @@ function send(msg) {
   process.stdout.write(JSON.stringify(msg) + "\n");
 }
 
+function formatGlobalEmbedUrl(rawUrl) {
+  if (!rawUrl) return "";
+  const str = String(rawUrl);
+  if (/[?&]embed=global(?:&|$)/.test(str)) return str;
+  return str + (str.includes("?") ? "&" : "?") + "embed=global";
+}
+
 function buildBoardShellHtml(rt) {
   const online = Boolean(rt?.alive && rt?.url);
-  const rawUrl = online ? String(rt.url) : "";
-  const iframeUrl = rawUrl
-    ? rawUrl + (rawUrl.includes("?") ? "&" : "?") + "embed=global"
-    : "";
+  const initialUrl = online ? formatGlobalEmbedUrl(rt.url) : "";
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -32,38 +36,138 @@ function buildBoardShellHtml(rt) {
 <title>星辉委托板 · AstralQuest</title>
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #101216; color: #edf1f7; color-scheme: dark; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
-  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #101216; }
-  .fallback { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; box-sizing: border-box; }
+  #sqBoardFrame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #101216; }
+  .fallback { height: 100%; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; box-sizing: border-box; }
   .badge { font-size: 13px; padding: 4px 12px; border-radius: 999px; background: rgba(255,213,132,0.16); color: #ffd584; border: 1px solid rgba(255,213,132,0.35); }
   h2 { margin: 0; font-size: 22px; color: #ffe3b0; }
   p { margin: 0; max-width: 460px; line-height: 1.6; color: #c7bdd8; font-size: 14px; }
-  button { cursor: pointer; border: 0; border-radius: 10px; padding: 10px 20px; font-size: 14px; font-weight: 600; background: linear-gradient(135deg, #ffd584, #f7a8c4); color: #241935; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 10px 20px; font-size: 14px; font-weight: 600; background: linear-gradient(135deg, #ffd584, #f7a8c4); color: #241935; transition: transform .12s, filter .15s; }
+  button:hover { transform: translateY(-1px); filter: brightness(1.06); }
+  button.secondary { background: rgba(255,255,255,0.08); color: #edf1f7; border: 1px solid rgba(255,255,255,0.18); }
 </style>
 </head>
 <body>
-${
-  online
-    ? `<iframe id="sqBoardFrame" src="${iframeUrl.replace(/"/g, "&quot;")}" allow="clipboard-read; clipboard-write"></iframe>
+  <iframe id="sqBoardFrame" allow="clipboard-read; clipboard-write"></iframe>
+  <div id="sqFallback" class="fallback">
+    <span class="badge">星辉委托板 · AstralQuest</span>
+    <h2>面板服务正在唤醒中</h2>
+    <p id="sqFbMsg">请先在 Antigravity 右侧辅栏点开一次「星辉委托板」以拉起本地 Sidecar 服务，或点击下方按钮重新连接。</p>
+    <div class="actions">
+      <button id="sqBtnRetry" type="button">重新连接面板</button>
+      <button id="sqBtnOpen" type="button" class="secondary" style="display:none;">在浏览器中打开</button>
+    </div>
+  </div>
 <script>
 (function(){
   var frame = document.getElementById("sqBoardFrame");
+  var fb = document.getElementById("sqFallback");
+  var fbMsg = document.getElementById("sqFbMsg");
+  var btnRetry = document.getElementById("sqBtnRetry");
+  var btnOpen = document.getElementById("sqBtnOpen");
+  var currentUrl = ${JSON.stringify(initialUrl)};
+  var rpcId = 1;
+
+  function toEmbedUrl(url) {
+    if (!url) return "";
+    var s = String(url);
+    if (/[?&]embed=global(?:&|$)/.test(s)) return s;
+    return s + (s.indexOf("?") >= 0 ? "&" : "?") + "embed=global";
+  }
+
+  function showFallback(msg, url) {
+    frame.style.display = "none";
+    fb.style.display = "flex";
+    fbMsg.textContent = msg;
+    if (url) {
+      btnOpen.style.display = "inline-block";
+      btnOpen.onclick = function() {
+        try {
+          window.parent.postMessage({ jsonrpc: "2.0", id: rpcId++, method: "ui/open-link", params: { url: url } }, "*");
+        } catch {
+          window.open(url, "_blank", "noopener");
+        }
+      };
+    } else {
+      btnOpen.style.display = "none";
+    }
+  }
+
+  function mountUrl(url) {
+    var target = toEmbedUrl(url);
+    if (!target) {
+      showFallback("面板服务尚未就绪或刚刚重启，请先在右侧栏打开一次「星辉委托板」，或点击下方重新连接。", "");
+      return;
+    }
+    currentUrl = target;
+    fb.style.display = "none";
+    frame.style.display = "block";
+    if (frame.getAttribute("src") !== target) {
+      frame.setAttribute("src", target);
+    }
+  }
+
+  function requestLatestUrl() {
+    try {
+      window.parent.postMessage({
+        jsonrpc: "2.0",
+        id: rpcId++,
+        method: "tools/call",
+        params: { name: "sq_open_board", arguments: {} }
+      }, "*");
+    } catch {}
+  }
+
+  btnRetry.onclick = function() {
+    requestLatestUrl();
+    if (currentUrl) {
+      frame.setAttribute("src", currentUrl + "&_r=" + Date.now());
+    }
+  };
+
   window.addEventListener("message", function(ev){
     if (!ev || !ev.data || typeof ev.data !== "object") return;
+    var msg = ev.data;
     if (frame && ev.source === frame.contentWindow) {
-      if (ev.data.type === "toggle-conversation" || ev.data.type === "toggle-aux-pane") {
-        try { window.parent.postMessage(ev.data, "*"); } catch {}
+      if (msg.type === "toggle-conversation" || msg.type === "toggle-aux-pane") {
+        try { window.parent.postMessage(msg, "*"); } catch {}
+      } else if (msg.type === "sq-reconnect") {
+        requestLatestUrl();
       }
+      return;
+    }
+    if (msg.method === "ui/notifications/tool-result" && msg.params && msg.params.structuredContent) {
+      var sc = msg.params.structuredContent;
+      if (sc.alive && sc.url) mountUrl(sc.url);
+      else showFallback("面板服务正在唤醒中，请先在右侧栏打开一次「星辉委托板」后再点重新连接。", sc.url || "");
+    }
+    if (msg.id && msg.result && msg.result.structuredContent) {
+      var rsc = msg.result.structuredContent;
+      if (rsc.alive && rsc.url) mountUrl(rsc.url);
+      else showFallback("面板服务尚未就绪，请先在右侧栏打开一次「星辉委托板」后再点重新连接。", rsc.url || "");
     }
   });
+
+  try {
+    var initId = rpcId++;
+    window.parent.postMessage({
+      jsonrpc: "2.0",
+      id: initId,
+      method: "ui/initialize",
+      params: {
+        protocolVersion: "2026-01-26",
+        appInfo: { name: "sweetquest-board", version: "1.0.0" },
+        appCapabilities: {}
+      }
+    }, "*");
+    setTimeout(function() {
+      window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, "*");
+    }, 60);
+  } catch {}
+
+  mountUrl(currentUrl);
 })();
-</script>`
-    : `<div class="fallback">
-        <span class="badge">星辉委托板 · AstralQuest</span>
-        <h2>面板服务正在唤醒中</h2>
-        <p>请先在 Antigravity 右侧辅栏点开一次「星辉委托板」以拉起本地 Sidecar 服务，然后点下方按钮刷新即可载入全页委托板。</p>
-        <button onclick="location.reload()">重新载入面板</button>
-      </div>`
-}
+</script>
 </body>
 </html>`;
 }
@@ -157,16 +261,18 @@ async function handleToolCall(name, args = {}) {
     case "sq_open_board": {
       const rt = readRuntimeInfo();
       const games = getGamesState().games || [];
+      const alive = Boolean(rt.alive && rt.url);
+      const embedUrl = alive ? formatGlobalEmbedUrl(rt.url) : "";
       return {
         content: [
           {
             type: "text",
-            text: rt.alive
+            text: alive
               ? `星辉委托板已就绪（共管理 ${games.length} 款游戏），可在左侧全页或右侧辅栏查看：[星辉委托板](sidecar://sweetquest/board/)`
               : `星辉委托板配置已就绪（共 ${games.length} 款游戏），可打开侧栏唤醒面板：[星辉委托板](sidecar://sweetquest/board/)`
           }
         ],
-        structuredContent: { alive: rt.alive, url: rt.url, gameCount: games.length }
+        structuredContent: { alive, url: embedUrl, port: rt.port || 0, gameCount: games.length }
       };
     }
 
@@ -365,9 +471,15 @@ async function handleMessage(msg) {
         if (params?.uri !== BOARD_URI) throw new Error(`Unknown resource: ${params?.uri}`);
         const rt = readRuntimeInfo();
         const frameDomains = [];
-        if (rt.alive && rt.url) {
+        const connectDomains = [];
+        if (rt.port > 0) {
+          frameDomains.push(`http://127.0.0.1:${rt.port}`, `http://localhost:${rt.port}`);
+          connectDomains.push(`http://127.0.0.1:${rt.port}`, `http://localhost:${rt.port}`);
+        } else if (rt.alive && rt.url) {
           try {
-            frameDomains.push(new URL(rt.url).origin);
+            const origin = new URL(rt.url).origin;
+            frameDomains.push(origin);
+            connectDomains.push(origin);
           } catch {}
         }
         send({
@@ -383,7 +495,8 @@ async function handleMessage(msg) {
                   ui: {
                     prefersBorder: false,
                     csp: {
-                      frameDomains
+                      frameDomains,
+                      connectDomains
                     }
                   }
                 }

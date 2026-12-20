@@ -272,8 +272,28 @@ window.renderMonitorSettingsInnerHtml = function renderMonitorSettingsInnerHtml(
           ${typeof window.renderSceneModelSelectHtml === "function" ? window.renderSceneModelSelectHtml("intervene", { idSuffix: "monPolicy", title: `${aName}异常干预专用模型` }) : ""}
           <label class="mon-check" style="margin-top:8px;">
             <input type="checkbox" ${s.waitInterventionInPipeline !== false ? "checked" : ""} onchange="saveMonitorSettingPatch({ waitInterventionInPipeline: this.checked })" />
-            <span>巡航中途唤醒${esc(aName)}处理时，先暂停推进下一项（最多等 ${Math.max(1, Math.round((Number(s.interventionWaitMaxSeconds) || 300) / 60))} 分钟），避免与下一款游戏抢焦点</span>
+            <span>巡航中途唤醒${esc(aName)}处理时，先暂停推进下一项（最多等 ${Math.max(1, Math.round((Number(s.interventionWaitMaxSeconds) || 900) / 60))} 分钟），避免与下一款游戏抢焦点</span>
           </label>
+          <div style="margin:6px 0 8px 22px;max-width:320px;">
+            <label class="mon-field-label" style="margin-bottom:4px;">巡航协同等待上限</label>
+            ${(() => {
+              const curWait = String(Number(s.interventionWaitMaxSeconds) || 900);
+              const baseOpts = [
+                { value: "300", label: "5 分钟（300 秒）" },
+                { value: "600", label: "10 分钟（600 秒）" },
+                { value: "900", label: "15 分钟（900 秒）", tag: "推荐", tagKind: "is-def" },
+                { value: "1200", label: "20 分钟（1200 秒）" },
+                { value: "1800", label: "30 分钟（1800 秒）" },
+                { value: "2700", label: "45 分钟（2700 秒）" }
+              ];
+              const opts = baseOpts.some((o) => o.value === curWait)
+                ? baseOpts
+                : [...baseOpts, { value: curWait, label: `${Math.max(1, Math.round(Number(curWait) / 60))} 分钟（${curWait} 秒 · 当前值）` }];
+              return typeof window.renderSqSelectHtml === "function"
+                ? window.renderSqSelectHtml("monWaitMaxSec", { value: curWait, options: opts, searchable: false })
+                : "";
+            })()}
+          </div>
           <label class="mon-check">
             <input type="checkbox" ${s.cleanupOnFailure !== false ? "checked" : ""} onchange="saveMonitorSettingPatch({ cleanupOnFailure: this.checked })" />
             <span>游戏失败或卡住后，切换下一项前自动清理本游戏残留客户端与脚本进程（防止大型游戏双开爆显存）</span>
@@ -532,7 +552,7 @@ window.renderRunsPage = function renderRunsPage() {
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <span class="r-badge warn">⏳ 巡航等待中</span>
           <span style="font-size:13px;color:#f6f8fc;">
-            正在等待${esc(window.getAgentName())}处理「<strong>${esc(waitingIv.scriptName || waitingIv.scriptId)}</strong>」（上限 ${Math.max(1, Math.round((Number(waitingIv.maxWaitSec) || 300) / 60))} 分钟），处理完会自动清理残留进程再继续下一款游戏
+            正在等待${esc(window.getAgentName())}处理「<strong>${esc(waitingIv.scriptName || waitingIv.scriptId)}</strong>」（上限 ${Math.max(1, Math.round((Number(waitingIv.maxWaitSec) || 900) / 60))} 分钟），处理完会自动清理残留进程再继续下一款游戏
           </span>
           <span class="runs-spacer"></span>
           <button class="runs-btn primary" data-fb-key="skip-wait-runner" onclick="skipRunnerWait(this)">⏭ 跳过等待，继续下一项</button>
