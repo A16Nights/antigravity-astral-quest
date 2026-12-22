@@ -1669,19 +1669,20 @@ function buildSingleGameNoticePrompt(g, sourceHint = "") {
     ? `\n指定读取的已有来源：\n- ${sourceHint}`
     : (srcLines.length ? `\n已保存的网页来源清单（直接读取，无需重新全网搜来源）：\n${srcLines.join("\n")}` : "");
   const nowStr = new Date().toLocaleString("zh-CN", { hour12: false });
+  const calPath = STATE?.dataDir ? `${String(STATE.dataDir).replace(/[\\/]+$/, "")}\\calendar.json` : "~/.gemini/sweetquest/calendar.json";
   const prompt = hasKnown
     ? [
-        `【定期更新 · ${nowStr}】请直接根据下面已保存的网页来源，读取「${g.name}」当前最新限时活动、卡池与起止时间，增量更新到星辉委托板日历文件 ~/.gemini/sweetquest/calendar.json（game="${g.id}"）。${srcBlock}`,
+        `【定期更新 · ${nowStr}】请直接根据下面已保存的网页来源，读取「${g.name}」当前最新限时活动、卡池与起止时间，增量更新到星辉委托板日历文件 ${calPath}（game="${g.id}"）。${srcBlock}`,
         `执行要求：`,
         `1. **不要从头全网重找来源**，直接从上面列出的已有网页里优先读最实时的一手源（如 B站官号动态 / 官网公告 / Wiki 活动一览），仅在某个网址失效打不开时才补充替换；`,
         `2. 每条活动包含 id、game("${g.id}")、name、kind、startsAt/endsAt（毫秒时间戳）、description、url、source、sourceAt；如有商店延后截止填 shopEndsAt，如有封面图填 cover；`,
-        `3. 保留已有未过期条目与妈妈已勾选的 todo/done/progressMap，严禁覆盖其他游戏数据，结束后简明汇报新增或变更的活动。`
+        `3. 保留已有未过期条目与用户已勾选的 todo/done/progressMap，严禁覆盖其他游戏数据，结束后简明汇报新增或变更的活动。`
       ].join("\n")
     : [
-        `【首次查找 · ${nowStr}】请帮我上网寻找「${g.name}」稳定的官方活动公告/Wiki 网页来源，查询当前最新限时活动与起止时间，并整理写入星辉委托板日历文件 ~/.gemini/sweetquest/calendar.json（game="${g.id}"）。`,
+        `【首次查找 · ${nowStr}】请帮我上网寻找「${g.name}」稳定的官方活动公告/Wiki 网页来源，查询当前最新限时活动与起止时间，并整理写入星辉委托板日历文件 ${calPath}（game="${g.id}"）。`,
         `写入要求：`,
         `1. 每条活动包含 id、game("${g.id}")、name、kind、startsAt/endsAt（毫秒时间戳）、description、url、source、sourceAt；如有商店延后截止可填 shopEndsAt，如有封面图可填 cover；`,
-        `2. 保留已有未过期条目与妈妈已勾选的 todo/done/progressMap，不要覆盖其他游戏数据；`,
+        `2. 保留已有未过期条目与用户已勾选的 todo/done/progressMap，不要覆盖其他游戏数据；`,
         `3. 把找到的稳定官方公告站 / B站官号 / Wiki 网址保存进 calendar.json 的 sources["${g.id}"]，方便以后直接按已有网页更新。`
       ].join("\n");
   return { prompt, hasKnown };
@@ -1848,14 +1849,15 @@ window.submitBatchWebUpdate = async (btn = null) => {
     return `${idx + 1}. **${g.name}**（game="${g.id}"${g.hasAutoSource ? "，已有自动源，仅补漏官方新活动/商店截止" : "，无自动源，需完整更新活动"}）：\n${srcs}`;
   }).join("\n\n");
 
+  const calPath = STATE?.dataDir ? `${String(STATE.dataDir).replace(/[\\/]+$/, "")}\\calendar.json` : "~/.gemini/sweetquest/calendar.json";
   const prompt = [
-    `请帮我一次性按下面各游戏**已保存的网页来源清单**，批量更新星辉委托板日历文件 ~/.gemini/sweetquest/calendar.json 中这 ${games.length} 款游戏的最新限时活动与起止时间：`,
+    `请帮我一次性按下面各游戏**已保存的网页来源清单**，批量更新星辉委托板日历文件 ${calPath} 中这 ${games.length} 款游戏的最新限时活动与起止时间：`,
     ``,
     blocks,
     ``,
     `严格执行要求：`,
     `1. **不要从头全网重找来源**！直接读取上面已列出的网址，每款游戏优先挑 1~2 个最实时的一手源（例如 B站官号动态 / 官网公告 / Wiki 活动一览）核对即可；`,
-    `2. 增量写入 ~/.gemini/sweetquest/calendar.json，每条活动填齐 id、game、name、kind、startsAt/endsAt（毫秒时间戳）、description、url、source、sourceAt（有商店延期填 shopEndsAt，有封面填 cover）；`,
+    `2. 增量写入 ${calPath}，每条活动填齐 id、game、name、kind、startsAt/endsAt（毫秒时间戳）、description、url、source、sourceAt（有商店延期填 shopEndsAt，有封面填 cover）；`,
     `3. 完整保留原有未过期条目与用户已勾选的 todo / done / progressMap / sources / banners / gameOverrides，严禁覆盖未勾选的其他游戏数据；`,
     `4. 全部更新完后，用一张简洁清单汇总每款游戏新增或更新了哪些活动，以及是否有失效需要更换的链接。`
   ].join("\n");
