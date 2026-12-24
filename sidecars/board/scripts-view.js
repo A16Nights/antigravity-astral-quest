@@ -95,17 +95,18 @@ function formatScriptVersion(v) {
   return String(v || "").trim().replace(/\+[0-9a-f]{7,40}$/i, "") || "本地";
 }
 
-window.renderBoardStudio = function renderBoardStudio() {
-  const root = document.getElementById("panel-board");
-  if (!root || !STATE) return;
+window.renderBoardStudio = function renderBoardStudio(opts) {
+  const run = () => {
+    const root = document.getElementById("panel-board");
+    if (!root || !STATE) return;
 
-  const games = STATE.games?.games || [];
-  const updatableGames = games.filter((g) => g.hasUpdate);
-  const runner = STATE.runner || { running: false, currentGameIds: [] };
-  const activeIds = new Set(runner.currentGameIds || (runner.currentGameId ? [runner.currentGameId] : []));
-  const autoIvOn = (STATE.monitor?.intervene || "act") !== "off";
+    const games = STATE.games?.games || [];
+    const updatableGames = games.filter((g) => g.hasUpdate);
+    const runner = STATE.runner || { running: false, currentGameIds: [] };
+    const activeIds = new Set(runner.currentGameIds || (runner.currentGameId ? [runner.currentGameId] : []));
+    const autoIvOn = (STATE.monitor?.intervene || "act") !== "off";
 
-  const headerHtml = `
+    const headerHtml = `
     <header class="runs-page-header">
       <div class="runs-breadcrumb">
         <span>委托看板</span>
@@ -130,14 +131,17 @@ window.renderBoardStudio = function renderBoardStudio() {
     </header>
   `;
 
-  const bodyHtml = STUDIO_UI.subView === "scripts"
-    ? renderScriptsLibraryHtml(games, runner, activeIds)
-    : STUDIO_UI.subView === "workflow"
-      ? (typeof window.renderWorkflowStudioHtml === "function" ? window.renderWorkflowStudioHtml(games, runner, activeIds) : `<div class="runs-empty">正在加载巡航工坊...</div>`)
-      : renderPlansViewHtml(games, runner, activeIds);
+    const bodyHtml = STUDIO_UI.subView === "scripts"
+      ? renderScriptsLibraryHtml(games, runner, activeIds)
+      : STUDIO_UI.subView === "workflow"
+        ? (typeof window.renderWorkflowStudioHtml === "function" ? window.renderWorkflowStudioHtml(games, runner, activeIds) : `<div class="runs-empty">正在加载巡航工坊...</div>`)
+        : renderPlansViewHtml(games, runner, activeIds);
 
-  root.innerHTML = `<div class="studio-page">${headerHtml}${bodyHtml}</div>`;
-  if (typeof window.sqApplyBtnFeedback === "function") window.sqApplyBtnFeedback();
+    root.innerHTML = `<div class="studio-page">${headerHtml}${bodyHtml}</div>`;
+    if (typeof window.sqApplyBtnFeedback === "function") window.sqApplyBtnFeedback();
+  };
+  if (typeof window.sqPreserveScroll === "function") return window.sqPreserveScroll(run, opts);
+  return run();
 };
 
 function renderScriptsLibraryHtml(games, runner, activeIds) {
@@ -804,12 +808,13 @@ window.openMonitorPolicyModal = () => {
 };
 
 window.selectStudioScript = (id) => {
+  const changed = STUDIO_UI.selectedScriptId !== id;
   STUDIO_UI.showImportPanel = false;
   STUDIO_UI.selectedScriptId = id;
   STUDIO_UI.confirmRemoveId = null;
   STUDIO_UI.openConfigKey = null;
   STUDIO_UI.inlineRunId = null;
-  renderBoardStudio();
+  renderBoardStudio(changed ? { resetSelectors: ["#panel-board .runs-detail"] } : undefined);
 };
 
 window.copyScriptDir = async (dir, btn, id = "") => {

@@ -3,6 +3,102 @@ const URL_TOKEN = URL_PARAMS.get("token") || "";
 
 let STATE = null;
 
+// ==================== 全站滚动位置保护与轮询变更指纹 ====================
+const SQ_SCROLL_SELECTORS = [
+  ".cal-main",
+  "#calGameNav",
+  "#panel-board .runs-list",
+  "#panel-board .runs-detail",
+  "#panel-board .runs-log-box",
+  "#panel-board .plan-main",
+  "#panel-board .plan-side",
+  "#panel-board .plan-body",
+  "#panel-board .wf-studio",
+  "#panel-board .wf-palette",
+  "#panel-board .wf-crop-stage",
+  "#panel-board .eng-task-list",
+  "#panel-runs .runs-list",
+  "#panel-runs .runs-detail",
+  "#panel-runs #runsLogScrollBox",
+  "#panel-report .report-body",
+  "#panel-notify",
+  "#actDetailModal .ad-cols"
+];
+
+let SQ_USER_SCROLL_SEQ = 0;
+let SQ_PRESERVE_DEPTH = 0;
+["wheel", "touchstart", "pointerdown", "keydown"].forEach((ev) => {
+  window.addEventListener(ev, () => { SQ_USER_SCROLL_SEQ += 1; }, { passive: true, capture: true });
+});
+
+window.sqCaptureScrollState = function sqCaptureScrollState() {
+  const items = [];
+  for (const sel of SQ_SCROLL_SELECTORS) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    items.push({ sel, top: el.scrollTop || 0, left: el.scrollLeft || 0 });
+  }
+  return {
+    winX: window.scrollX || document.documentElement.scrollLeft || 0,
+    winY: window.scrollY || document.documentElement.scrollTop || 0,
+    items
+  };
+};
+
+window.sqRestoreScrollState = function sqRestoreScrollState(snap, opts = {}) {
+  if (!snap) return;
+  const resetSet = new Set(Array.isArray(opts.resetSelectors) ? opts.resetSelectors : []);
+  const applyOnce = () => {
+    for (const item of (snap.items || [])) {
+      const el = document.querySelector(item.sel);
+      if (!el) continue;
+      if (resetSet.has(item.sel)) {
+        el.scrollTop = 0;
+        el.scrollLeft = 0;
+      } else {
+        if (item.top > 0 || el.scrollTop !== item.top) el.scrollTop = item.top;
+        if (item.left > 0 || el.scrollLeft !== item.left) el.scrollLeft = item.left;
+      }
+    }
+    if (snap.winY > 0 || snap.winX > 0) {
+      window.scrollTo(snap.winX || 0, snap.winY || 0);
+    }
+  };
+  applyOnce();
+  const seqAtRestore = SQ_USER_SCROLL_SEQ;
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => {
+      if (SQ_USER_SCROLL_SEQ !== seqAtRestore) return;
+      applyOnce();
+    });
+  }
+};
+
+window.sqPreserveScroll = function sqPreserveScroll(fn, opts = {}) {
+  if (typeof fn !== "function") return;
+  if (SQ_PRESERVE_DEPTH > 0) return fn();
+  const snap = window.sqCaptureScrollState();
+  SQ_PRESERVE_DEPTH += 1;
+  try {
+    return fn();
+  } finally {
+    SQ_PRESERVE_DEPTH -= 1;
+    window.sqRestoreScrollState(snap, opts);
+  }
+};
+
+const BOOTSTRAP_VOLATILE_KEYS = new Set(["remainMs", "now", "serverNow", "elapsedMs"]);
+let LAST_BOOTSTRAP_FP = "";
+let LAST_BOARD_RENDER_AT = 0;
+
+function makeBootstrapFingerprint(data) {
+  try {
+    return JSON.stringify(data, (k, v) => (BOOTSTRAP_VOLATILE_KEYS.has(k) ? undefined : v));
+  } catch {
+    return "";
+  }
+}
+
 window.getAgentName = function getAgentName() {
   const raw = STATE?.agyConfig?.agentName;
   const cleaned = String(raw ?? "").trim().slice(0, 24);
@@ -337,7 +433,11 @@ function nextProgress(p) {
 const EYE_OPEN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const EYE_OFF_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.2 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.2 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
 
-function renderCalendar() {
+function renderCalendar(opts) {
+  return window.sqPreserveScroll(() => renderCalendarInner(), opts);
+}
+
+function renderCalendarInner() {
   const cal = STATE.calendar || { games: [], items: [], stats: {}, hiddenGames: [] };
   const games = cal.games || [];
   const allItems = cal.items || [];
@@ -1425,6 +1525,12 @@ window.clearPinnedSession = async (sessionKey, label = "", btn = null) => {
 
 function renderAll() {
   if (!STATE) return;
+  return window.sqPreserveScroll(() => renderAllInner());
+}
+
+function renderAllInner() {
+  if (!STATE) return;
+  LAST_BOARD_RENDER_AT = Date.now();
   applyStaticAgentLabels();
   const games = STATE.games?.games || [];
   const pipe = STATE.pipeline || { order: [], disabled: [] };
@@ -1484,9 +1590,11 @@ window.switchTab = function switchTab(tabName) {
 
 // ==================== 活动日历交互 ====================
 window.selectCalGame = (gid) => {
-  CAL_UI.selectedGame = gid || "all";
+  const next = gid || "all";
+  const changed = CAL_UI.selectedGame !== next;
+  CAL_UI.selectedGame = next;
   CAL_UI.statusFilter = "all";
-  renderCalendar();
+  renderCalendar(changed ? { resetSelectors: [".cal-main"] } : undefined);
 };
 
 window.setCalStatusFilter = (key) => {
@@ -2808,7 +2916,15 @@ if (btnReloadPageEl) {
   btnReloadPageEl.onclick = function () {
     window.sqFlashBtn(this, { state: "busy", label: "↻ 刷新中...", fbKey: "page-reload" });
     toast("正在刷新星辉委托板页面...", "info");
-    try { sessionStorage.setItem("sq_just_reloaded", "1"); } catch {}
+    try {
+      sessionStorage.setItem("sq_just_reloaded", "1");
+      sessionStorage.setItem("sq_reload_view_state", JSON.stringify({
+        scroll: window.sqCaptureScrollState(),
+        selectedGame: CAL_UI.selectedGame,
+        studioSubView: typeof STUDIO_UI !== "undefined" ? STUDIO_UI.subView : "",
+        selectedScriptId: typeof STUDIO_UI !== "undefined" ? STUDIO_UI.selectedScriptId : ""
+      }));
+    } catch {}
     setTimeout(() => { location.reload(); }, 60);
   };
 }
@@ -3011,7 +3127,14 @@ async function autoRefreshBoard() {
     const next = await api("/api/bootstrap");
     // 请求期间可能已打开弹窗或开始编辑，重绘前再次检查。
     if (isUserInteractingForAutoRefresh()) return;
+    const nextFp = makeBootstrapFingerprint(next);
+    const countdownStale = Date.now() - LAST_BOARD_RENDER_AT >= 60 * 1000;
+    // 数据无变化且倒计时无需分钟级更新时，跳过重绘，避免无意义重建 DOM。
+    if (nextFp && nextFp === LAST_BOOTSTRAP_FP && !countdownStale) {
+      return;
+    }
     STATE = next;
+    LAST_BOOTSTRAP_FP = nextFp;
     renderAll();
   } catch {
     // 静默失败，等待下一轮轮询。
@@ -3023,8 +3146,25 @@ async function autoRefreshBoard() {
 async function bootstrap() {
   try {
     STATE = await api("/api/bootstrap");
+    LAST_BOOTSTRAP_FP = makeBootstrapFingerprint(STATE);
     syncPluginVersionBadge();
+    let reloadViewState = null;
+    try {
+      const rawReload = sessionStorage.getItem("sq_reload_view_state");
+      if (rawReload) {
+        sessionStorage.removeItem("sq_reload_view_state");
+        reloadViewState = JSON.parse(rawReload);
+        if (reloadViewState?.selectedGame) CAL_UI.selectedGame = reloadViewState.selectedGame;
+        if (typeof STUDIO_UI !== "undefined") {
+          if (reloadViewState?.studioSubView) STUDIO_UI.subView = reloadViewState.studioSubView;
+          if (reloadViewState?.selectedScriptId) STUDIO_UI.selectedScriptId = reloadViewState.selectedScriptId;
+        }
+      }
+    } catch {}
     renderAll();
+    if (reloadViewState?.scroll) {
+      window.sqRestoreScrollState(reloadViewState.scroll);
+    }
     try {
       if (sessionStorage.getItem("sq_just_reloaded") === "1") {
         sessionStorage.removeItem("sq_just_reloaded");
